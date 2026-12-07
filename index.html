@@ -850,19 +850,22 @@
         .map(n => normalizePhoneToWa(n.trim()))
         .filter(Boolean);
 
-      if (numbers.length === 0) {
-        btnsEl.innerHTML = `
-          <a href="https://wa.me/?text=${encodeURIComponent(cleanText)}" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all">
-            <i data-lucide="send" class="w-4 h-4"></i> Pilih Kontak di WhatsApp
-          </a>
-        `;
-      } else {
-        btnsEl.innerHTML = numbers.map((num, idx) => `
-          <a href="https://wa.me/${num}?text=${encodeURIComponent(cleanText)}" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all">
-            <i data-lucide="send" class="w-4 h-4"></i> Kirim ke WA Tujuan ${numbers.length > 1 ? `#${idx + 1} (+${num})` : `(+${num})`}
-          </a>
-        `).join('');
-      }
+      const directTargetButtons = numbers.map((num, idx) => `
+        <a href="https://wa.me/${num}?text=${encodeURIComponent(cleanText)}" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all">
+          <i data-lucide="send" class="w-4 h-4"></i> Kirim ke WA Tujuan ${numbers.length > 1 ? `#${idx + 1} (+${num})` : `(+${num})`}
+        </a>
+      `).join('');
+
+      const groupAndCopyButtons = `
+        <a href="https://wa.me/?text=${encodeURIComponent(cleanText)}" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all">
+          <i data-lucide="users" class="w-4 h-4"></i> Pilih Grup / Kontak Lain di WhatsApp
+        </a>
+        <button type="button" onclick="copyWaPreviewText()" class="w-full py-3 px-4 bg-slate-800 hover:bg-slate-900 text-white font-black rounded-2xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all">
+          <i data-lucide="copy" class="w-4 h-4"></i> Salin Teks Laporan
+        </button>
+      `;
+
+      btnsEl.innerHTML = directTargetButtons + groupAndCopyButtons;
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -870,6 +873,19 @@
 
       if (numbers.length === 1) {
         window.open(`https://wa.me/${numbers[0]}?text=${encodeURIComponent(cleanText)}`, '_blank');
+      }
+    }
+
+    async function copyWaPreviewText() {
+      const textEl = document.getElementById('wa-direct-text');
+      if (!textEl) return;
+      try {
+        await navigator.clipboard.writeText(textEl.value);
+        showToast("Teks laporan disalin ke clipboard!", "success");
+      } catch (e) {
+        textEl.select();
+        document.execCommand('copy');
+        showToast("Teks laporan disalin!", "success");
       }
     }
 
@@ -2796,7 +2812,9 @@
             <div>
               <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Nomor WhatsApp Tujuan (Pisahkan dengan koma)</label>
               <input type="text" id="set-wa-targets" value="${s.waTargets || ''}" placeholder="Contoh: 6281818649770,6281234567890" class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl font-mono font-bold text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white">
-              <p class="text-[10px] text-slate-400 mt-1">Gunakan kode negara (62...) atau 08... Aplikasi akan otomatis memformat dan membuka WA di perangkat user.</p>
+              <p class="text-[10px] text-slate-500 mt-1.5 leading-relaxed">
+                <b>Tips Grup WA:</b> Tanpa API berbayar, grup tidak menggunakan nomor telepon. Biarkan kolom ini berisi nomor PIC (atau kosongkan), karena di jendela kirim WA selalu tersedia tombol biru <b>"Pilih Grup / Kontak Lain di WhatsApp"</b> agar operator tinggal memilih grup di HP-nya.
+              </p>
             </div>
 
             <div>
