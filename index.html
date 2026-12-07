@@ -1,0 +1,3093 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Scan ITSP">
+  <title>Scan Delivery ITSP | PT. Kyoraku</title>
+
+  <!-- PWA Manifest & Icons (GitHub / Vercel Ready) -->
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="apple-touch-icon" href="./icon.svg">
+
+  <!-- Core Lightweight UI: Tailwind CSS & Lucide Icons -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: #f8fafc; margin: 0; overscroll-behavior-y: none; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .custom-scroll::-webkit-scrollbar { height: 6px; width: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view { animation: fadeSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    @keyframes scanLaser {
+      0%, 100% { top: 18%; opacity: 0.95; }
+      50% { top: 78%; opacity: 0.45; }
+    }
+    .scanner-laser {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      height: 3px;
+      background: linear-gradient(90deg, transparent, #FF2A00, #ff6b4a, #FF2A00, transparent);
+      box-shadow: 0 0 12px #FF2A00, 0 0 24px #FF2A00;
+      border-radius: 99px;
+      animation: scanLaser 2s ease-in-out infinite;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .sticky-col { position: sticky; z-index: 10; }
+    .date-separator { border-right: 3px solid #94a3b8 !important; }
+    .clear-table th, .clear-table td { border: 1px solid #cbd5e1; }
+
+    @media print {
+      aside, header, footer, .no-print, button { display: none !important; }
+      body, html, #app-root, #admin-shell, #admin-main, .overflow-hidden, .overflow-y-auto {
+        height: auto !important; min-height: auto !important; overflow: visible !important;
+        position: static !important; display: block !important; background: #ffffff !important;
+      }
+      @page { margin: 12mm; }
+      .print-container { border: none !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; width: 100% !important; }
+      table { width: 100% !important; border-collapse: collapse !important; font-size: 10px !important; }
+      tr { page-break-inside: avoid !important; }
+      thead { display: table-header-group !important; }
+      .print-only { display: block !important; }
+    }
+    .print-only { display: none; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-red-500 selection:text-white">
+
+  <!-- GLOBAL LOADING OVERLAY -->
+  <div id="global-loader" class="fixed inset-0 z-[9998] bg-slate-950/80 backdrop-blur-sm hidden flex-col items-center justify-center p-4">
+    <div class="w-12 h-12 border-4 border-red-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+    <p id="global-loader-text" class="text-xs font-black uppercase tracking-widest text-white">Memproses Data...</p>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-container" class="fixed top-4 right-4 left-4 sm:left-auto z-[9999] pointer-events-none flex flex-col items-center sm:items-end gap-2"></div>
+
+  <!-- CUSTOM MODAL DIALOG -->
+  <div id="modal-overlay" class="fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center p-4 transition-opacity">
+    <div id="modal-box" class="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-100 animate-view">
+      <div class="flex flex-col items-center text-center gap-3">
+        <div id="modal-icon" class="w-14 h-14 rounded-2xl flex items-center justify-center"></div>
+        <h3 id="modal-title" class="text-lg font-black text-slate-900 uppercase tracking-tight"></h3>
+        <div id="modal-message" class="text-sm text-slate-600 font-medium leading-relaxed w-full"></div>
+      </div>
+      <div id="modal-input-wrap" class="mt-4 hidden">
+        <input type="text" id="modal-input" class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl outline-none focus:border-red-500 focus:bg-white font-bold text-center text-slate-800 transition-all" />
+      </div>
+      <div class="mt-6 flex items-center gap-3">
+        <button id="modal-btn-cancel" class="flex-1 py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black rounded-2xl text-xs uppercase tracking-wider transition-all hidden">Batal</button>
+        <button id="modal-btn-confirm" class="flex-1 py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg transition-all">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL LOGIN AKSES (PREPARE • DRIVER • ADMIN) -->
+  <div id="login-modal" class="fixed inset-0 z-[9980] bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-[2rem] w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden animate-view my-auto">
+      <div class="pt-6 pb-5 px-6 text-center bg-gradient-to-b from-slate-50 to-white border-b border-slate-100 relative">
+        <button onclick="closeLoginModal()" title="Tutup" class="absolute right-4 top-4 w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-900 flex items-center justify-center transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+        <div class="w-16 h-16 mx-auto mb-2.5 drop-shadow-md" id="login-modal-logo"></div>
+        <p class="text-[10px] font-black uppercase tracking-[0.2em] text-[#FF2A00]">PT. KYORAKU BLOWMOLDING INDONESIA</p>
+        <h2 class="text-xl font-black text-slate-900 tracking-tight mt-0.5">Login Akses Operasional</h2>
+        <p class="text-[11px] text-slate-500 font-medium mt-0.5">Pilih role untuk masuk ke ruang kerja</p>
+      </div>
+
+      <!-- 3-Role Switcher Tabs -->
+      <div class="p-1.5 bg-slate-100 mx-6 mt-4 rounded-2xl grid grid-cols-3 gap-1.5">
+        <button onclick="switchLoginTab('prepare')" id="tab-login-prepare" class="py-2.5 px-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
+          <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Prepare
+        </button>
+        <button onclick="switchLoginTab('driver')" id="tab-login-driver" class="py-2.5 px-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
+          <i data-lucide="truck" class="w-3.5 h-3.5"></i> Driver
+        </button>
+        <button onclick="switchLoginTab('admin')" id="tab-login-admin" class="py-2.5 px-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Admin
+        </button>
+      </div>
+
+      <div id="login-form-area" class="p-6 pt-4"></div>
+    </div>
+  </div>
+
+  <!-- MODAL MOBILE CAMERA BARCODE SCANNER -->
+  <div id="camera-scanner-modal" class="fixed inset-0 z-[9985] bg-slate-950/90 backdrop-blur-md hidden flex-col items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-3xl w-full max-w-md overflow-hidden shadow-2xl animate-view">
+      <div class="px-5 py-4 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 rounded-xl bg-red-500/15 text-[#FF2A00]">
+            <i data-lucide="camera" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-xs font-black text-white uppercase tracking-wider">Scanner Kamera HP</h3>
+            <p class="text-[10px] text-slate-400">Arahkan barcode/QR label ke kotak bidik</p>
+          </div>
+        </div>
+        <button onclick="closeMobileCameraScanner()" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="relative bg-black aspect-[4/3] w-full overflow-hidden flex items-center justify-center">
+        <div id="qr-reader-container" class="w-full h-full"></div>
+        <div class="scanner-laser"></div>
+        <div id="camera-status-overlay" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center p-6 text-center z-30">
+          <div class="w-10 h-10 border-4 border-[#FF2A00] border-t-transparent rounded-full animate-spin mb-3"></div>
+          <p class="text-xs font-bold text-white uppercase tracking-wider">Mengaktifkan Kamera...</p>
+          <p class="text-[10px] text-slate-400 mt-1">Izinkan akses kamera jika diminta browser</p>
+        </div>
+      </div>
+
+      <div class="p-4 bg-slate-900 border-t border-slate-800 space-y-3">
+        <div class="flex items-center gap-2">
+          <select id="camera-device-select" onchange="switchCameraDevice(this.value)" class="flex-1 px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-xs font-bold text-slate-200 outline-none focus:border-[#FF2A00]">
+            <option value="">Kamera Belakang (Default)</option>
+          </select>
+          <button id="btn-camera-torch" onclick="toggleCameraTorch()" title="Lampu Senter" class="hidden px-3.5 py-2.5 bg-slate-800 hover:bg-amber-500 hover:text-slate-950 text-amber-400 border border-slate-700 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all">
+            <i data-lucide="flashlight" class="w-4 h-4"></i> Senter
+          </button>
+        </div>
+        <button onclick="closeMobileCameraScanner()" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-black uppercase tracking-wider transition-all">
+          Tutup Kamera
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HIDDEN EXCEL FILE INPUT -->
+  <input type="file" id="excel-file-input" class="hidden" accept=".xlsx, .xls" />
+
+  <!-- MAIN APPLICATION CONTAINER -->
+  <div id="app-root" class="min-h-screen flex flex-col"></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * 1. KONFIGURASI HYBRID DEPLOYMENT (VERCEL / GITHUB <-> GAS WEB APP)
+     * ============================================================================
+     * Tempelkan URL Web App Google Apps Script Anda di bawah ini setelah Deploy.
+     * Jika dikosongkan (""), aplikasi otomatis berjalan dengan Data Preview.
+     */
+    const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycby_LbJPzL-oJsBRUSru4A-hqcpIgieh36nqMwsAy7R3KD5IIM5dcRM5p-6pr66GuccfMw/exec";
+
+    const IS_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
+    const IS_PREVIEW = (!IS_GAS_IFRAME && (!GAS_WEBAPP_URL || GAS_WEBAPP_URL.trim() === ""));
+
+    // SVG App Icon Badge (Mengikuti desain truk biru + KBI merah + laser barcode)
+    const APP_BADGE_SVG = `
+      <svg viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+        <rect width="512" height="512" rx="112" fill="#0f172a"/>
+        <rect x="18" y="18" width="476" height="476" rx="96" stroke="#334155" stroke-width="6"/>
+        <g transform="translate(155, 62) scale(1.1)">
+          <rect x="35" y="18" width="95" height="52" rx="8" fill="#2563eb"/>
+          <path d="M130 30 H156 L172 48 V70 H130 Z" fill="#f8fafc"/>
+          <path d="M136 35 H153 L164 47 H136 Z" fill="#0f172a"/>
+          <line x1="5" y1="30" x2="30" y2="30" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+          <line x1="12" y1="44" x2="30" y2="44" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="62" cy="72" r="11" fill="#0f172a" stroke="#94a3b8" stroke-width="4"/>
+          <circle cx="148" cy="72" r="11" fill="#0f172a" stroke="#94a3b8" stroke-width="4"/>
+        </g>
+        <g transform="translate(136, 152) scale(2)">
+          <path d="M5 26L33 15V85L5 74L14 50L5 26Z" fill="#FF2A00"/>
+          <path d="M38 13L57 5V95L38 87V13Z" fill="#FF2A00"/>
+          <path d="M63 5L82 13V87L63 95V5Z" fill="#FF2A00"/>
+          <path d="M87 15L115 26L106 50L115 74L87 85V15Z" fill="#FF2A00"/>
+        </g>
+        <g transform="translate(146, 345)">
+          <path d="M0 16 V0 H22 M198 0 H220 V16 M0 44 V60 H22 M198 60 H220 V44" stroke="#f87171" stroke-width="6" stroke-linecap="round"/>
+          <rect x="28" y="10" width="6" height="40" fill="#cbd5e1"/>
+          <rect x="44" y="10" width="10" height="40" fill="#cbd5e1"/>
+          <rect x="64" y="10" width="4" height="40" fill="#cbd5e1"/>
+          <rect x="78" y="10" width="8" height="40" fill="#cbd5e1"/>
+          <rect x="98" y="10" width="7" height="40" fill="#cbd5e1"/>
+          <rect x="116" y="10" width="9" height="40" fill="#cbd5e1"/>
+          <rect x="136" y="10" width="4" height="40" fill="#cbd5e1"/>
+          <rect x="150" y="10" width="8" height="40" fill="#cbd5e1"/>
+          <rect x="172" y="10" width="9" height="40" fill="#cbd5e1"/>
+          <rect x="-12" y="27" width="244" height="6" rx="3" fill="#FF2A00"/>
+        </g>
+        <text x="256" y="462" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="44" letter-spacing="3">SCAN ITSP</text>
+      </svg>
+    `;
+
+    // SVG Vector Akurat Logo KBI (Hexagonal Geometric Red #FF2A00)
+    const KBI_LOGO_SVG = `
+      <svg viewBox="0 0 120 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+        <path d="M5 26L33 15V85L5 74L14 50L5 26Z" fill="#FF2A00"/>
+        <path d="M38 13L57 5V95L38 87V13Z" fill="#FF2A00"/>
+        <path d="M63 5L82 13V87L63 95V5Z" fill="#FF2A00"/>
+        <path d="M87 15L115 26L106 50L115 74L87 85V15Z" fill="#FF2A00"/>
+      </svg>
+    `;
+
+    // Registrasi Service Worker PWA (mendukung sw.js statis di Vercel/GitHub maupun Blob fallback)
+    (function initPWA() {
+      if ('serviceWorker' in navigator && !IS_GAS_IFRAME) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {
+          const swCode = `
+            const CACHE_NAME = 'scan-itsp-kbi-fallback';
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+            self.addEventListener('fetch', e => {
+              if (e.request.method !== 'GET') return;
+              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+            });
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        });
+      }
+    })();
+
+    let deferredInstallPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      document.querySelectorAll('.btn-install-pwa').forEach(btn => btn.classList.remove('hidden'));
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      document.querySelectorAll('.btn-install-pwa').forEach(btn => btn.classList.add('hidden'));
+      showToast("Aplikasi Scan ITSP berhasil diinstal!", "success");
+    });
+
+    async function triggerInstallPWA() {
+      if (!deferredInstallPrompt) {
+        await Dialog.alert(
+          "Instal Aplikasi (PWA)",
+          "Untuk menginstal ke layar utama HP/Desktop:<br><br><b>Android / Chrome:</b> Tekan menu titik tiga (⋮) &rarr; <b>Tambahkan ke Layar Utama / Install App</b>.<br><b>iPhone / Safari:</b> Tekan ikon <b>Share</b> &rarr; <b>Add to Home Screen</b>.",
+          "success"
+        );
+        return;
+      }
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice;
+      if (outcome === 'accepted') {
+        deferredInstallPrompt = null;
+        document.querySelectorAll('.btn-install-pwa').forEach(btn => btn.classList.add('hidden'));
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2. LAZY LOADER UNTUK LIBRARY EKSTERNAL
+     * ============================================================================
+     */
+    const loadedScripts = {};
+    function loadScript(src) {
+      if (loadedScripts[src]) return loadedScripts[src];
+      loadedScripts[src] = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+      return loadedScripts[src];
+    }
+
+    const LazyLibs = {
+      chart: () => loadScript('https://cdn.jsdelivr.net/npm/chart.js'),
+      xlsx: () => loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'),
+      pdf: async () => {
+        await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js');
+      },
+      html5QrCode: () => loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js')
+    };
+
+    /**
+     * ============================================================================
+     * 3. MILESTONE DEFINITIONS & MOCK DATA / API ADAPTER
+     * ============================================================================
+     */
+    const DELIVERY_MILESTONES = [
+      { key: 'Ready Pickup', label: 'Ready Pickup', short: 'Ready', desc: 'Selesai di-prepare & siap diambil driver', icon: 'package-check', color: 'amber' },
+      { key: 'Berangkat KBI', label: 'Proses Delivery (Berangkat KBI)', short: 'Berangkat KBI', desc: 'Driver berangkat dari PT. Kyoraku menuju ITSP', icon: 'truck', color: 'blue' },
+      { key: 'IN di ITSP', label: 'IN di ITSP', short: 'IN ITSP', desc: 'Armada tiba & masuk gerbang area ITSP', icon: 'map-pin', color: 'indigo' },
+      { key: 'Proses di ITSP', label: 'Proses Unloading di ITSP', short: 'Proses ITSP', desc: 'Sedang proses bongkar muat / serah terima', icon: 'loader', color: 'purple' },
+      { key: 'OUT di ITSP', label: 'OUT dari ITSP', short: 'OUT ITSP', desc: 'Selesai bongkar & keluar dari area ITSP', icon: 'log-out', color: 'cyan' },
+      { key: 'Tiba di KBI', label: 'Selesai (Tiba Kembali di KBI)', short: 'Tiba KBI', desc: 'Armada telah kembali ke PT. Kyoraku (Closed)', icon: 'check-circle-2', color: 'emerald' }
+    ];
+
+    function getLocalTodayStr() {
+      const d = new Date();
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    const todayStr = getLocalTodayStr();
+    const yesterdayDate = new Date();
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterdayStr = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+
+    const MOCK_DB = {
+      operators: {
+        "opr1": "Budi Santoso (OPR-01)",
+        "opr2": "Andi Wijaya (OPR-02)",
+        "opr3": "Siti Rahma (OPR-03)"
+      },
+      drivers: [
+        { name: "Slamet Riyadi", plat: "B 9124 KBI" },
+        { name: "Hendra Gunawan", plat: "T 8842 DB" },
+        { name: "Agus Setiawan", plat: "B 9501 UYT" }
+      ],
+      settings: {
+        waTargets: "6281818649770",
+        emailTargets: "delivery@kyoraku.co.id,ppic01@kyoraku.co.id,planning02@kyoraku.co.id",
+        waToken: "fYDcdZUHkQBwmm756vo7",
+        enableNotif: true
+      },
+      masterMap: {
+        "501261": { partNo: "27838B080P", description: "DUCT AIR INTAKE FRONT", qtyBox: 10, totalRemain: 120, filledRits: [1] },
+        "501262": { partNo: "7830A412XA", description: "COVER ENGINE UNDER RH", qtyBox: 5, totalRemain: 45, filledRits: [1, 2] },
+        "501263": { partNo: "6400F891ZZ", description: "SPOILER REAR BUMPER", qtyBox: 8, totalRemain: 64, filledRits: [] },
+        "501264": { partNo: "5370B112AA", description: "TANK RESERVOIR RADIATOR", qtyBox: 12, totalRemain: 96, filledRits: [] }
+      },
+      deliveryJobs: [
+        {
+          jobId: `${todayStr}_RIT1`,
+          tanggal: todayStr,
+          ritase: "1",
+          totalPart: 2,
+          totalPcs: 105,
+          totalBox: 13,
+          picPrepare: "Budi Santoso (OPR-01)",
+          status: "Proses di ITSP",
+          driverName: "Slamet Riyadi",
+          plat: "B 9124 KBI",
+          revCount: 1,
+          items: [
+            { barcode: "501261", partNo: "27838B080P", description: "DUCT AIR INTAKE FRONT", qtyBox: 10, boxes: 8, qty: 80 },
+            { barcode: "501262", partNo: "7830A412XA", description: "COVER ENGINE UNDER RH", qtyBox: 5, boxes: 5, qty: 25 }
+          ],
+          timestamps: {
+            "Ready Pickup": "07:35",
+            "Berangkat KBI": "08:02",
+            "IN di ITSP": "08:45",
+            "Proses di ITSP": "09:00",
+            "OUT di ITSP": "",
+            "Tiba di KBI": ""
+          }
+        },
+        {
+          jobId: `${todayStr}_RIT2`,
+          tanggal: todayStr,
+          ritase: "2",
+          totalPart: 1,
+          totalPcs: 30,
+          totalBox: 6,
+          picPrepare: "Andi Wijaya (OPR-02)",
+          status: "Ready Pickup",
+          driverName: "",
+          plat: "",
+          revCount: 0,
+          items: [
+            { barcode: "501262", partNo: "7830A412XA", description: "COVER ENGINE UNDER RH", qtyBox: 5, boxes: 6, qty: 30 }
+          ],
+          timestamps: {
+            "Ready Pickup": "10:15",
+            "Berangkat KBI": "",
+            "IN di ITSP": "",
+            "Proses di ITSP": "",
+            "OUT di ITSP": "",
+            "Tiba di KBI": ""
+          }
+        },
+        {
+          jobId: `${yesterdayStr}_RIT1`,
+          tanggal: yesterdayStr,
+          ritase: "1",
+          totalPart: 2,
+          totalPcs: 140,
+          totalBox: 14,
+          picPrepare: "Budi Santoso (OPR-01)",
+          status: "Tiba di KBI",
+          driverName: "Hendra Gunawan",
+          plat: "T 8842 DB",
+          revCount: 0,
+          items: [
+            { barcode: "501261", partNo: "27838B080P", description: "DUCT AIR INTAKE FRONT", qtyBox: 10, boxes: 10, qty: 100 },
+            { barcode: "501263", partNo: "6400F891ZZ", description: "SPOILER REAR BUMPER", qtyBox: 8, boxes: 5, qty: 40 }
+          ],
+          timestamps: {
+            "Ready Pickup": "07:20",
+            "Berangkat KBI": "07:50",
+            "IN di ITSP": "08:30",
+            "Proses di ITSP": "08:45",
+            "OUT di ITSP": "09:25",
+            "Tiba di KBI": "10:10"
+          }
+        }
+      ],
+      allData: {
+        masterParts: [
+          { partid: "501261", description: "DUCT AIR INTAKE FRONT", partno: "27838B080P", qtyBox: 10 },
+          { partid: "501262", description: "COVER ENGINE UNDER RH", partno: "7830A412XA", qtyBox: 5 },
+          { partid: "501263", description: "SPOILER REAR BUMPER", partno: "6400F891ZZ", qtyBox: 8 },
+          { partid: "501264", description: "TANK RESERVOIR RADIATOR", partno: "5370B112AA", qtyBox: 12 }
+        ],
+        deliveryData: [
+          { orderno: "SO-2601", date_created: todayStr, customer: "PT. Kyoraku Indonesia", item_idx: "1", partname: "DUCT AIR INTAKE FRONT", partid: "27838B080P", qty_order: 200, qty: 80, qty_received: 80, balance: 120, unit: "PCS", warehouse: "WH-FG", do_no: "DO-881", date: todayStr, order_ref: "PO-KBI-001", dn_no: "DN-101", currency: "IDR", status: "Delivered", ritase: "1" },
+          { orderno: "SO-2602", date_created: todayStr, customer: "PT. Kyoraku Indonesia", item_idx: "2", partname: "COVER ENGINE UNDER RH", partid: "7830A412XA", qty_order: 100, qty: 55, qty_received: 55, balance: 45, unit: "PCS", warehouse: "WH-FG", do_no: "DO-882", date: todayStr, order_ref: "PO-KBI-001", dn_no: "DN-102", currency: "IDR", status: "Delivered", ritase: "2" }
+        ],
+        poData: [
+          { orderno: "PO-2601", date_created: todayStr, order_ref: "PO-KBI-001", currency: "IDR", item_idx: "1", partname: "DUCT AIR INTAKE FRONT", partid: "27838B080P", job_no: "JB-01", date: todayStr, unit: "PCS", qty: 200, shipped_qty: 80, remain_pick: 120, tol_percent: "0%", pick: "TRUE", total_pick: 80 },
+          { orderno: "PO-2602", date_created: todayStr, order_ref: "PO-KBI-001", currency: "IDR", item_idx: "2", partname: "COVER ENGINE UNDER RH", partid: "7830A412XA", job_no: "JB-02", date: todayStr, unit: "PCS", qty: 100, shipped_qty: 55, remain_pick: 45, tol_percent: "0%", pick: "TRUE", total_pick: 55 },
+          { orderno: "PO-2603", date_created: todayStr, order_ref: "PO-KBI-002", currency: "IDR", item_idx: "3", partname: "SPOILER REAR BUMPER", partid: "6400F891ZZ", job_no: "JB-03", date: todayStr, unit: "PCS", qty: 64, shipped_qty: 0, remain_pick: 64, tol_percent: "0%", pick: "TRUE", total_pick: 0 }
+        ],
+        prepareData: [
+          ["PO-KBI-001", "27838B080P", todayStr, 120, 80, 0, 0, 0, 0],
+          ["PO-KBI-001", "7830A412XA", todayStr, 45, 25, 30, 0, 0, 0],
+          ["PO-KBI-002", "6400F891ZZ", todayStr, 64, 0, 0, 0, 0, 0]
+        ],
+        historyScan: [
+          { tanggal: todayStr, jam: "07:35:22", barcode: "501261", partno: "27838B080P", qty: 80, operator: "Budi Santoso", status: "BARU - Prepare (RIT 1)" },
+          { tanggal: todayStr, jam: "07:48:10", barcode: "501262", partno: "7830A412XA", qty: 25, operator: "Budi Santoso", status: "REVISE - Prepare (RIT 1)" },
+          { tanggal: todayStr, jam: "10:15:05", barcode: "501262", partno: "7830A412XA", qty: 30, operator: "Andi Wijaya", status: "BARU - Prepare (RIT 2)" }
+        ]
+      }
+    };
+
+    const BackendAPI = {
+      async call(action, payload = {}) {
+        // 1. Jika di-embed langsung di GAS HTMLService
+        if (IS_GAS_IFRAME) {
+          return new Promise((resolve, reject) => {
+            google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler(reject)
+              .handleApiRequest(action, payload);
+          });
+        }
+
+        // 2. Jika di-hosting di GitHub / Vercel dan URL GAS sudah diisi
+        if (!IS_PREVIEW) {
+          const response = await fetch(GAS_WEBAPP_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action, payload })
+          });
+          if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
+          return await response.json();
+        }
+
+        // 3. Mode Preview (Simulasi Lengkap Tanpa Server)
+        return new Promise((resolve) => {
+          setTimeout(() => {
+            if (action === 'getLoginInitData') {
+              resolve({ drivers: MOCK_DB.drivers });
+            } else if (action === 'verifyPrepareByUserId') {
+              const uid = String(payload.userId || '').trim().toLowerCase();
+              if (MOCK_DB.operators[uid]) resolve({ status: 'success', nama: MOCK_DB.operators[uid], userId: uid });
+              else if (uid.length > 0) resolve({ status: 'success', nama: `Operator (${uid.toUpperCase()})`, userId: uid });
+              else resolve({ status: 'error', message: 'User ID wajib diisi.' });
+            } else if (action === 'verifyLogin') {
+              const { userId, password } = payload;
+              if (String(userId).toLowerCase() === 'admin' && String(password) === '123456') {
+                resolve({ status: 'success', nama: 'Admin Logistik KBI', role: 'Admin' });
+              } else {
+                resolve({ status: 'error', message: 'User ID atau Password salah! (Demo: admin / 123456)' });
+              }
+            } else if (action === 'getMasterMapForScanner') {
+              resolve(JSON.parse(JSON.stringify(MOCK_DB.masterMap)));
+            } else if (action === 'getRitaseItemsForEdit') {
+              const rit = String(payload.ritase);
+              const job = MOCK_DB.deliveryJobs.find(j => j.tanggal === todayStr && String(j.ritase) === rit);
+              if (job && job.items) {
+                resolve({ status: 'success', found: true, items: JSON.parse(JSON.stringify(job.items)), jobStatus: job.status, revCount: job.revCount || 0 });
+              } else {
+                resolve({ status: 'success', found: false, items: [] });
+              }
+            } else if (action === 'submitBatchScanData') {
+              const rit = String(payload.ritase);
+              const nowTime = new Date().toTimeString().slice(0, 5);
+              const jobId = `${todayStr}_RIT${rit}`;
+              let existingJob = MOCK_DB.deliveryJobs.find(j => j.jobId === jobId);
+              const isRevise = Boolean(existingJob);
+
+              payload.items.forEach(it => {
+                const m = MOCK_DB.masterMap[it.barcode];
+                if (m) {
+                  let oldQty = 0;
+                  if (existingJob) {
+                    const oldIt = existingJob.items.find(x => x.barcode === it.barcode);
+                    if (oldIt) oldQty = oldIt.qty;
+                  }
+                  const diff = it.qty - oldQty;
+                  m.totalRemain = Math.max(0, m.totalRemain - diff);
+                  if (!m.filledRits.includes(parseInt(rit))) m.filledRits.push(parseInt(rit));
+                }
+                MOCK_DB.allData.historyScan.unshift({
+                  tanggal: todayStr,
+                  jam: new Date().toTimeString().split(' ')[0],
+                  barcode: it.barcode,
+                  partno: it.partNo,
+                  qty: it.qty,
+                  operator: payload.pic,
+                  status: `${isRevise ? 'REVISE' : 'BARU'} - Prepare (RIT ${rit})`
+                });
+              });
+
+              const totPcs = payload.items.reduce((s, i) => s + i.qty, 0);
+              const totBox = payload.items.reduce((s, i) => s + i.boxes, 0);
+
+              if (existingJob) {
+                existingJob.items = JSON.parse(JSON.stringify(payload.items));
+                existingJob.totalPart = payload.items.length;
+                existingJob.totalPcs = totPcs;
+                existingJob.totalBox = totBox;
+                existingJob.picPrepare = payload.pic;
+                existingJob.revCount = (existingJob.revCount || 0) + 1;
+                existingJob.timestamps["Ready Pickup"] = nowTime + " (Rev)";
+              } else {
+                MOCK_DB.deliveryJobs.unshift({
+                  jobId,
+                  tanggal: todayStr,
+                  ritase: rit,
+                  totalPart: payload.items.length,
+                  totalPcs: totPcs,
+                  totalBox: totBox,
+                  picPrepare: payload.pic,
+                  status: "Ready Pickup",
+                  driverName: "",
+                  plat: "",
+                  revCount: 0,
+                  items: JSON.parse(JSON.stringify(payload.items)),
+                  timestamps: {
+                    "Ready Pickup": nowTime,
+                    "Berangkat KBI": "",
+                    "IN di ITSP": "",
+                    "Proses di ITSP": "",
+                    "OUT di ITSP": "",
+                    "Tiba di KBI": ""
+                  }
+                });
+              }
+
+              const labelStatus = isRevise ? `REVISE / UPDATE (Rev-${existingJob.revCount})` : 'BARU / READY PICKUP';
+              resolve({
+                status: 'success',
+                isRevise,
+                message: `Data RIT ${rit} berhasil disimpan (${labelStatus}) tanpa duplikasi baris!
+Notifikasi WA & Email terkirim ke penerima terdaftar.`
+              });
+            } else if (action === 'getDeliveryJobs') {
+              resolve(JSON.parse(JSON.stringify(MOCK_DB.deliveryJobs)));
+            } else if (action === 'updateJobMilestone') {
+              const { jobId, nextStatus, driverName, plat } = payload;
+              const job = MOCK_DB.deliveryJobs.find(j => j.jobId === jobId);
+              if (!job) return resolve({ status: 'error', message: 'Job tidak ditemukan' });
+              const nowTime = new Date().toTimeString().slice(0, 5);
+              job.status = nextStatus;
+              if (driverName) job.driverName = driverName;
+              if (plat) job.plat = plat;
+              job.timestamps[nextStatus] = nowTime;
+              resolve({ status: 'success', job: JSON.parse(JSON.stringify(job)) });
+            } else if (action === 'getNotifSettings') {
+              resolve(JSON.parse(JSON.stringify(MOCK_DB.settings)));
+            } else if (action === 'saveNotifSettings') {
+              MOCK_DB.settings = { ...MOCK_DB.settings, ...payload };
+              resolve({ status: 'success', message: 'Pengaturan notifikasi WA & Email berhasil disimpan!' });
+            } else if (action === 'getAllData') {
+              resolve({
+                ...JSON.parse(JSON.stringify(MOCK_DB.allData)),
+                deliveryJobs: JSON.parse(JSON.stringify(MOCK_DB.deliveryJobs)),
+                settings: JSON.parse(JSON.stringify(MOCK_DB.settings))
+              });
+            } else if (action === 'generatePrepareData') {
+              resolve({ status: 'success', message: 'Berhasil Generate Data PO ke Prepare Part!', freshData: JSON.parse(JSON.stringify(MOCK_DB.allData)) });
+            } else if (action === 'sendReportRitase') {
+              resolve({ status: 'success', message: `Rekap RIT ${payload.ritase} berhasil diarsipkan & dikirim ke ${payload.email}` });
+            } else if (action === 'saveIntacData' || action === 'savePOData') {
+              resolve(JSON.parse(JSON.stringify(MOCK_DB.allData)));
+            } else {
+              resolve({ status: 'success' });
+            }
+          }, 220);
+        });
+      }
+    };
+
+    /**
+     * ============================================================================
+     * 4. GLOBAL STATE & VIEW ROUTING (DEFAULT: PUBLIC LIVE DASHBOARD TODAY)
+     * ============================================================================
+     */
+    const STATE = {
+      session: null,       // { role: 'prepare'|'driver'|'admin', name: '', plat: '', userId: '' }
+      activeView: 'public', // 'public' (default pertama dibuka) atau 'workspace'
+      loginTab: 'prepare',
+      driversList: [],
+
+      // Public Dashboard Filter State
+      publicFilterMode: 'today', // 'today' | 'date' | 'all'
+      publicSelectedDate: todayStr,
+      publicRefreshTimer: null,
+
+      // Prepare State
+      masterMap: {},
+      currentQtyBox: 0,
+      cart: [],
+      isEditingExistingRit: false,
+      editingRevCount: 0,
+
+      // Camera Scanner State
+      html5QrScanner: null,
+      isCameraRunning: false,
+      torchOn: false,
+      audioCtx: null,
+
+      // Driver State
+      deliveryJobs: [],
+
+      // Admin State
+      adminTab: 'live-tracker',
+      sidebarOpen: localStorage.getItem('itsp_kbi_sidebar') !== null
+        ? localStorage.getItem('itsp_kbi_sidebar') === 'true'
+        : window.innerWidth >= 1024,
+      selectedMonth: new Date().getMonth(),
+      searchPart: '',
+      searchHistory: '',
+      masterParts: [],
+      deliveryData: [],
+      poData: [],
+      prepareData: [],
+      historyScan: [],
+      notifSettings: { waTargets: '', emailTargets: '', waToken: '', enableNotif: true },
+      chartInstance: null
+    };
+
+    const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    const PO_HEADERS = ["OrderNo", "OrderDate", "Order Ref", "Currency", "ItemNo", "Part Name", "Part No", "Job No", "Delivery Date", "Unit", "Order Qty", "Shipped Qty", "Remain Pick", "Tol. %", "Pick", "Total Pick"];
+    const INTAC_HEADERS = ["OrderNo", "OrderDate", "Customer", "ItemNo", "InventoryName", "PartNo", "Order Qty", "Received Qty", "Remain Qty", "Unit", "Warehouse", "DONo", "DODate", "OrderRef", "DN No.", "Currency", "Status", "Shift"];
+
+    /**
+     * ============================================================================
+     * 5. CUSTOM UI UTILITIES (DIALOG, TOAST, LOADER, FOOTER)
+     * ============================================================================
+     */
+    function setLoader(show, text = "Memproses Data...") {
+      const el = document.getElementById('global-loader');
+      document.getElementById('global-loader-text').innerText = text;
+      el.classList.toggle('hidden', !show);
+      el.classList.toggle('flex', show);
+    }
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = type === 'success'
+        ? 'bg-emerald-600 text-white border-emerald-400/30'
+        : type === 'warning'
+        ? 'bg-amber-500 text-slate-950 border-amber-300/30'
+        : 'bg-rose-600 text-white border-rose-400/30';
+
+      toast.className = `pointer-events-auto px-5 py-3.5 rounded-2xl shadow-xl border text-xs font-black uppercase tracking-wider flex items-center gap-2.5 animate-view ${styles}`;
+      toast.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : 'alert-circle'}" class="w-4 h-4 shrink-0"></i><span>${msg}</span>`;
+      container.appendChild(toast);
+      lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 250);
+      }, 3000);
+    }
+
+    function playBeepSound() {
+      try {
+        if (!STATE.audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          STATE.audioCtx = new AudioContext();
+        }
+        if (STATE.audioCtx.state === 'suspended') STATE.audioCtx.resume();
+        const osc = STATE.audioCtx.createOscillator();
+        const gain = STATE.audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1400, STATE.audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.25, STATE.audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, STATE.audioCtx.currentTime + 0.14);
+        osc.connect(gain);
+        gain.connect(STATE.audioCtx.destination);
+        osc.start();
+        osc.stop(STATE.audioCtx.currentTime + 0.15);
+      } catch (e) {}
+    }
+
+    const Dialog = {
+      open({ type = 'alert', title, message, defaultValue = '', confirmText = 'OK', cancelText = 'Batal' }) {
+        return new Promise((resolve) => {
+          const overlay = document.getElementById('modal-overlay');
+          const iconEl = document.getElementById('modal-icon');
+          const titleEl = document.getElementById('modal-title');
+          const msgEl = document.getElementById('modal-message');
+          const inputWrap = document.getElementById('modal-input-wrap');
+          const inputEl = document.getElementById('modal-input');
+          const btnCancel = document.getElementById('modal-btn-cancel');
+          const btnConfirm = document.getElementById('modal-btn-confirm');
+
+          titleEl.innerText = title;
+          msgEl.innerHTML = message;
+          btnConfirm.innerText = confirmText;
+          btnCancel.innerText = cancelText;
+
+          if (type === 'confirm') {
+            iconEl.className = 'w-14 h-14 rounded-2xl flex items-center justify-center bg-amber-50 text-amber-600';
+            iconEl.innerHTML = '<i data-lucide="help-circle" class="w-7 h-7"></i>';
+            btnConfirm.className = 'flex-1 py-3 px-4 bg-amber-600 hover:bg-amber-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg transition-all';
+            btnCancel.classList.remove('hidden');
+            inputWrap.classList.add('hidden');
+          } else if (type === 'prompt') {
+            iconEl.className = 'w-14 h-14 rounded-2xl flex items-center justify-center bg-blue-50 text-blue-600';
+            iconEl.innerHTML = '<i data-lucide="edit-3" class="w-7 h-7"></i>';
+            btnConfirm.className = 'flex-1 py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg transition-all';
+            btnCancel.classList.remove('hidden');
+            inputWrap.classList.remove('hidden');
+            inputEl.value = defaultValue;
+          } else if (type === 'success') {
+            iconEl.className = 'w-14 h-14 rounded-2xl flex items-center justify-center bg-emerald-50 text-emerald-600';
+            iconEl.innerHTML = '<i data-lucide="check-circle-2" class="w-7 h-7"></i>';
+            btnConfirm.className = 'flex-1 py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg transition-all';
+            btnCancel.classList.add('hidden');
+            inputWrap.classList.add('hidden');
+          } else {
+            iconEl.className = 'w-14 h-14 rounded-2xl flex items-center justify-center bg-rose-50 text-rose-600';
+            iconEl.innerHTML = '<i data-lucide="alert-triangle" class="w-7 h-7"></i>';
+            btnConfirm.className = 'flex-1 py-3 px-4 bg-rose-600 hover:bg-rose-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg transition-all';
+            btnCancel.classList.add('hidden');
+            inputWrap.classList.add('hidden');
+          }
+
+          overlay.classList.remove('hidden');
+          overlay.classList.add('flex');
+          lucide.createIcons();
+          if (type === 'prompt') setTimeout(() => inputEl.focus(), 100);
+
+          const cleanup = (val) => {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+            btnConfirm.onclick = null;
+            btnCancel.onclick = null;
+            resolve(val);
+          };
+
+          btnConfirm.onclick = () => cleanup(type === 'prompt' ? inputEl.value : true);
+          btnCancel.onclick = () => cleanup(type === 'prompt' ? null : false);
+        });
+      },
+      alert: (title, message, type = 'alert') => Dialog.open({ type, title, message }),
+      confirm: (title, message) => Dialog.open({ type: 'confirm', title, message }),
+      prompt: (title, message, defaultValue = '') => Dialog.open({ type: 'prompt', title, message, defaultValue })
+    };
+
+    function renderBrandFooter(dark = false) {
+      return `
+        <footer class="py-4 px-6 text-center text-[11px] font-semibold ${dark ? 'text-slate-400' : 'text-slate-500'} no-print select-none">
+          <span class="font-bold tracking-wide">&copy; 2026 - Internal System Administrasi Logistic KBI</span>
+          <span class="mx-1.5 opacity-50">|</span>
+          <span class="font-bold ${dark ? 'text-slate-300' : 'text-slate-700'}">Developed by Mas_Arie</span>
+        </footer>
+      `;
+    }
+
+    /**
+     * ============================================================================
+     * 6. BOOTSTRAP & PUBLIC LIVE ORDER & DELIVERY DASHBOARD (DEFAULT TODAY)
+     * ============================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('login-modal-logo').innerHTML = APP_BADGE_SVG;
+      const saved = localStorage.getItem('itsp_kbi_session');
+      if (saved) {
+        try {
+          STATE.session = JSON.parse(saved);
+        } catch (e) {
+          localStorage.removeItem('itsp_kbi_session');
+        }
+      }
+      // Halaman pertama selalu membuka Public Live Dashboard (Default Today)
+      openPublicDashboard();
+      fetchLoginMetadata();
+    });
+
+    async function fetchLoginMetadata() {
+      try {
+        const res = await BackendAPI.call('getLoginInitData');
+        STATE.driversList = res.drivers || [];
+        populateLoginDropdowns();
+      } catch (err) {
+        console.warn("Gagal memuat daftar driver:", err);
+      }
+    }
+
+    function populateLoginDropdowns() {
+      const drvSelect = document.getElementById('drv-name-select');
+      if (drvSelect) {
+        drvSelect.innerHTML = '<option value="">-- Pilih Nama Driver Armada --</option>' +
+          STATE.driversList.map(d => `<option value="${d.name}" data-plat="${d.plat}">${d.name} (${d.plat})</option>`).join('');
+      }
+    }
+
+    async function openPublicDashboard() {
+      STATE.activeView = 'public';
+      if (STATE.publicRefreshTimer) clearInterval(STATE.publicRefreshTimer);
+
+      const root = document.getElementById('app-root');
+      const hasSession = Boolean(STATE.session);
+      const roleLabels = { prepare: 'Workspace Prepare', driver: 'Portal Driver', admin: 'Dashboard Admin' };
+
+      root.innerHTML = `
+        <div class="min-h-screen flex flex-col bg-slate-50">
+          <!-- Top Executive Navigation Bar -->
+          <header class="bg-[#0f172a] text-white border-b border-slate-800 sticky top-0 z-30 shadow-lg">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl overflow-hidden shadow-md shrink-0">${APP_BADGE_SVG}</div>
+                <div class="truncate">
+                  <div class="flex items-center gap-2">
+                    <h1 class="font-black text-sm sm:text-base tracking-tight uppercase truncate">Scan Delivery ITSP</h1>
+                    <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[9px] font-black uppercase text-emerald-400">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Live Monitor
+                    </span>
+                  </div>
+                  <p class="text-[10px] font-bold text-slate-400 truncate">PT. Kyoraku Blowmolding Indonesia &bull; Status Order & Pengiriman</p>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="triggerInstallPWA()" class="btn-install-pwa ${deferredInstallPrompt ? '' : 'hidden'} px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all">
+                  <i data-lucide="download" class="w-3.5 h-3.5 text-[#FF2A00]"></i> <span class="hidden md:inline">Install App</span>
+                </button>
+
+                <button onclick="refreshPublicDashboardData(true)" title="Refresh Data" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-all">
+                  <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+
+                ${hasSession ? `
+                  <button onclick="enterActiveWorkspace()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black uppercase tracking-wider shadow-lg shadow-emerald-600/25 flex items-center gap-1.5 transition-all active:scale-95">
+                    <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
+                    <span>${roleLabels[STATE.session.role] || 'Workspace'}</span>
+                  </button>
+                  <button onclick="openLoginModal()" title="Ganti Akun / Role" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition-all">
+                    <i data-lucide="user-cog" class="w-4 h-4"></i>
+                  </button>
+                ` : `
+                  <button onclick="openLoginModal()" class="px-4 py-2.5 rounded-xl bg-[#FF2A00] hover:bg-red-600 text-white text-[11px] font-black uppercase tracking-wider shadow-lg shadow-red-600/30 flex items-center gap-1.5 transition-all active:scale-95">
+                    <i data-lucide="log-in" class="w-4 h-4"></i>
+                    <span>Login Akses</span>
+                  </button>
+                `}
+              </div>
+            </div>
+          </header>
+
+          <!-- Main Public Dashboard Content -->
+          <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+            <!-- Filter Bar: Default Today, Date Picker, Semua Tanggal -->
+            <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3 animate-view">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-red-50 text-[#FF2A00] text-[10px] font-black uppercase tracking-wider">Live Order Status</span>
+                  <span id="pub-last-sync" class="text-[10px] font-semibold text-slate-400">Memuat data...</span>
+                </div>
+                <h2 id="pub-period-title" class="text-base sm:text-lg font-black text-slate-900 mt-1">Jadwal & Pengiriman Hari Ini (${todayStr})</h2>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="setPublicFilter('today')" id="btn-filter-today" class="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all">
+                  Today
+                </button>
+                <div class="relative flex items-center">
+                  <input type="date" id="pub-date-picker" value="${STATE.publicSelectedDate}" onchange="setPublicFilter('date', this.value)" class="px-3 py-1.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xs font-black text-slate-700 outline-none focus:border-blue-600 cursor-pointer">
+                </div>
+                <button onclick="setPublicFilter('all')" id="btn-filter-all" class="px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all">
+                  Semua Tanggal
+                </button>
+              </div>
+            </div>
+
+            <!-- 4 KPI Cards Harian -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-view">
+              <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                  <i data-lucide="layers" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Total Ritase</p>
+                  <p id="pub-kpi-rit" class="text-2xl font-black text-slate-900 mt-0.5">0</p>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="package-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Ready Pickup</p>
+                  <p id="pub-kpi-ready" class="text-2xl font-black text-amber-600 mt-0.5">0</p>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="truck" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Dalam Delivery</p>
+                  <p id="pub-kpi-transit" class="text-2xl font-black text-blue-600 mt-0.5">0</p>
+                </div>
+              </div>
+
+              <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex items-center gap-3.5">
+                <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <p class="text-[10px] font-black text-slate-400 uppercase tracking-wider">Selesai (Tiba KBI)</p>
+                  <p id="pub-kpi-done" class="text-2xl font-black text-emerald-600 mt-0.5">0</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Real-Time Milestone Cards Grid -->
+            <div id="pub-jobs-container" class="space-y-4"></div>
+          </main>
+
+          ${renderBrandFooter(false)}
+        </div>
+      `;
+
+      updatePublicFilterButtons();
+      lucide.createIcons();
+      await refreshPublicDashboardData(false);
+
+      // Auto-polling setiap 15 detik agar status order & driver selalu live
+      STATE.publicRefreshTimer = setInterval(() => {
+        if (STATE.activeView === 'public') refreshPublicDashboardData(false);
+      }, 15000);
+    }
+
+    function setPublicFilter(mode, customDate = null) {
+      STATE.publicFilterMode = mode;
+      if (mode === 'today') {
+        STATE.publicSelectedDate = todayStr;
+        const dp = document.getElementById('pub-date-picker');
+        if (dp) dp.value = todayStr;
+      } else if (mode === 'date' && customDate) {
+        STATE.publicSelectedDate = customDate;
+      }
+      updatePublicFilterButtons();
+      renderPublicJobsCards();
+    }
+
+    function updatePublicFilterButtons() {
+      const btnToday = document.getElementById('btn-filter-today');
+      const btnAll = document.getElementById('btn-filter-all');
+      const dp = document.getElementById('pub-date-picker');
+      const titleEl = document.getElementById('pub-period-title');
+
+      if (!btnToday || !btnAll) return;
+
+      const activeCls = 'px-3.5 py-2 rounded-xl text-xs font-black uppercase tracking-wider bg-slate-900 text-white shadow-md transition-all';
+      const inactiveCls = 'px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wider bg-slate-100 text-slate-600 hover:bg-slate-200 transition-all';
+
+      btnToday.className = STATE.publicFilterMode === 'today' ? activeCls : inactiveCls;
+      btnAll.className = STATE.publicFilterMode === 'all' ? activeCls : inactiveCls;
+
+      if (dp) {
+        dp.className = STATE.publicFilterMode === 'date'
+          ? 'px-3 py-1.5 bg-blue-50 border-2 border-blue-600 rounded-xl text-xs font-black text-blue-700 outline-none cursor-pointer'
+          : 'px-3 py-1.5 bg-slate-50 border-2 border-slate-200 rounded-xl text-xs font-black text-slate-700 outline-none focus:border-blue-600 cursor-pointer';
+      }
+
+      if (titleEl) {
+        if (STATE.publicFilterMode === 'today') {
+          titleEl.innerText = `Jadwal & Pengiriman Hari Ini (${todayStr})`;
+        } else if (STATE.publicFilterMode === 'date') {
+          titleEl.innerText = `Jadwal & Pengiriman Tanggal: ${STATE.publicSelectedDate}`;
+        } else {
+          titleEl.innerText = `Semua Riwayat Jadwal & Pengiriman ITSP`;
+        }
+      }
+    }
+
+    async function refreshPublicDashboardData(showFeedback = false) {
+      if (showFeedback) setLoader(true, "Memperbarui Status Live...");
+      try {
+        STATE.deliveryJobs = await BackendAPI.call('getDeliveryJobs');
+        const syncEl = document.getElementById('pub-last-sync');
+        if (syncEl) {
+          syncEl.innerText = `Update: ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+        }
+        renderPublicJobsCards();
+        if (showFeedback) showToast("Dashboard diperbarui", "success");
+      } catch (err) {
+        if (showFeedback) showToast("Gagal memuat data terbaru", "error");
+      } finally {
+        if (showFeedback) setLoader(false);
+      }
+    }
+
+    function renderPublicJobsCards() {
+      const container = document.getElementById('pub-jobs-container');
+      if (!container) return;
+
+      let filtered = STATE.deliveryJobs || [];
+      if (STATE.publicFilterMode === 'today') {
+        filtered = filtered.filter(j => String(j.tanggal) === todayStr);
+      } else if (STATE.publicFilterMode === 'date') {
+        filtered = filtered.filter(j => String(j.tanggal) === STATE.publicSelectedDate);
+      }
+
+      // Hitung KPI sesuai filter aktif
+      const totRit = filtered.length;
+      const totReady = filtered.filter(j => j.status === 'Ready Pickup').length;
+      const totDone = filtered.filter(j => j.status === 'Tiba di KBI').length;
+      const totTransit = totRit - totReady - totDone;
+
+      document.getElementById('pub-kpi-rit').innerText = totRit;
+      document.getElementById('pub-kpi-ready').innerText = totReady;
+      document.getElementById('pub-kpi-transit').innerText = totTransit;
+      document.getElementById('pub-kpi-done').innerText = totDone;
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-sm animate-view">
+            <div class="w-16 h-16 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+              <i data-lucide="package-search" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-sm font-black text-slate-800 uppercase tracking-wide">Belum Ada Jadwal Pengiriman</h3>
+            <p class="text-xs text-slate-500 mt-1 max-w-md mx-auto">Belum ada transaksi preparation atau pengiriman ITSP pada filter tanggal yang dipilih.</p>
+            <div class="mt-5 flex justify-center gap-2">
+              <button onclick="openLoginModal('prepare')" class="px-4 py-2.5 bg-[#FF2A00] hover:bg-red-600 text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-md transition-all">
+                + Mulai Scan Prepare
+              </button>
+              ${STATE.publicFilterMode !== 'all' ? `
+                <button onclick="setPublicFilter('all')" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-black uppercase tracking-wider transition-all">
+                  Lihat Semua Tanggal
+                </button>
+              ` : ''}
+            </div>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = filtered.map(job => {
+        const curIdx = DELIVERY_MILESTONES.findIndex(m => m.key === job.status);
+        const isClosed = job.status === 'Tiba di KBI';
+        const isReady = job.status === 'Ready Pickup';
+
+        const badgeCls = isClosed
+          ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+          : isReady
+          ? 'bg-amber-100 text-amber-800 border-amber-200'
+          : 'bg-blue-100 text-blue-700 border-blue-200 animate-pulse';
+
+        const itemsList = (job.items || []).map(it => `
+          <div class="flex items-center justify-between py-1.5 px-3 rounded-xl bg-slate-50 border border-slate-100 text-[11px]">
+            <div class="truncate pr-2">
+              <span class="font-black text-slate-900">${it.partNo}</span>
+              <span class="text-slate-500 ml-1.5">${it.description || ''}</span>
+            </div>
+            <div class="shrink-0 font-black text-slate-700">
+              ${it.boxes} Box <span class="text-blue-600 ml-1">(${it.qty} PCS)</span>
+            </div>
+          </div>
+        `).join('');
+
+        return `
+          <div class="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-sm space-y-4 animate-view">
+            <!-- Header Kartu RIT -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-slate-900 text-white flex flex-col items-center justify-center shrink-0">
+                  <span class="text-[8px] font-bold uppercase text-slate-400 leading-none">RIT</span>
+                  <span class="text-xl font-black leading-tight">${job.ritase}</span>
+                </div>
+                <div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="font-black text-base text-slate-900">Pengiriman RIT ${job.ritase}</h3>
+                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${badgeCls}">${job.status}</span>
+                    ${job.revCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[9px] font-black uppercase">Rev-${job.revCount}</span>` : ''}
+                  </div>
+                  <p class="text-[11px] font-semibold text-slate-500 mt-0.5">
+                    Tgl: <b class="text-slate-700">${job.tanggal}</b> &bull; PIC Prepare: <b class="text-slate-700">${job.picPrepare || '-'}</b>
+                  </p>
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between sm:justify-end gap-4 bg-slate-50 px-4 py-2.5 rounded-2xl border border-slate-200/70">
+                <div>
+                  <span class="text-[9px] font-black text-slate-400 uppercase block">Total Muatan</span>
+                  <span class="text-xs font-black text-slate-900">${job.totalPart || 0} Part &bull; <span class="text-blue-600">${job.totalPcs || 0} PCS</span></span>
+                </div>
+                <div class="h-7 w-[1px] bg-slate-200"></div>
+                <div>
+                  <span class="text-[9px] font-black text-slate-400 uppercase block">Armada / Driver</span>
+                  <span class="text-xs font-black text-slate-900">${job.driverName ? `${job.driverName} (${job.plat})` : '<span class="text-amber-600">Menunggu Driver</span>'}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6-Step Real-Time Milestone Stepper (GrabFood Style) -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              ${DELIVERY_MILESTONES.map((m, idx) => {
+                const done = idx <= curIdx;
+                const isCurrent = idx === curIdx;
+                const timeVal = (job.timestamps && job.timestamps[m.key]) || '-';
+                return `
+                  <div class="p-3 rounded-2xl border transition-all ${
+                    isCurrent
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-600/20'
+                      : done
+                      ? 'bg-emerald-50/80 text-emerald-900 border-emerald-200'
+                      : 'bg-slate-50/70 text-slate-400 border-slate-200/70'
+                  }">
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-[9px] font-black uppercase tracking-wider ${isCurrent ? 'text-blue-100' : done ? 'text-emerald-600' : 'text-slate-400'}">Tahap ${idx + 1}</span>
+                      <span class="text-[10px] font-mono font-black ${isCurrent ? 'bg-white/20 text-white px-1.5 py-0.5 rounded' : done ? 'text-emerald-700' : 'text-slate-400'}">${timeVal}</span>
+                    </div>
+                    <p class="text-xs font-black leading-tight">${m.short}</p>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Rincian Part Collapsible -->
+            ${itemsList ? `
+              <details class="group pt-1">
+                <summary class="text-[11px] font-black text-slate-500 hover:text-slate-900 cursor-pointer select-none flex items-center gap-1.5">
+                  <i data-lucide="chevron-down" class="w-3.5 h-3.5 group-open:rotate-180 transition-transform"></i>
+                  <span>Lihat Rincian Part (${(job.items || []).length} Item)</span>
+                </summary>
+                <div class="mt-2.5 grid grid-cols-1 md:grid-cols-2 gap-2">${itemsList}</div>
+              </details>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    /**
+     * ============================================================================
+     * 7. MODAL LOGIN AKSES & NAVIGASI KE WORKSPACE
+     * ============================================================================
+     */
+    function openLoginModal(defaultTab = null) {
+      if (defaultTab) STATE.loginTab = defaultTab;
+      const modal = document.getElementById('login-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      switchLoginTab(STATE.loginTab);
+    }
+
+    function closeLoginModal() {
+      const modal = document.getElementById('login-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchLoginTab(tab) {
+      STATE.loginTab = tab;
+      ['prepare', 'driver', 'admin'].forEach(t => {
+        const el = document.getElementById(`tab-login-${t}`);
+        if (!el) return;
+        el.className = t === tab
+          ? 'py-2.5 px-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 bg-slate-900 text-white shadow-md transition-all'
+          : 'py-2.5 px-2 rounded-xl text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 text-slate-500 hover:text-slate-800 transition-all';
+      });
+
+      const area = document.getElementById('login-form-area');
+      if (tab === 'prepare') {
+        area.innerHTML = `
+          <form onsubmit="submitPrepareLogin(event)" class="space-y-4 animate-view">
+            <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200/70 flex items-center gap-2.5 text-emerald-800 text-xs font-semibold">
+              <i data-lucide="zap" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+              <span>Akses Cepat Gudang: Masukkan <b>User ID</b> (tanpa password).</span>
+            </div>
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">User ID Operator</label>
+              <div class="relative">
+                <i data-lucide="user-check" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+                <input type="text" id="prep-userid-input" required autocomplete="off" placeholder="Contoh: opr1..." class="w-full pl-11 pr-4 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl font-bold text-slate-800 text-sm outline-none focus:border-slate-900 focus:bg-white transition-all">
+              </div>
+            </div>
+            <button type="submit" id="btn-prep-login" class="w-full py-4 bg-[#FF2A00] hover:bg-red-700 text-white font-black uppercase tracking-widest text-xs rounded-2xl shadow-lg shadow-red-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
+              <i data-lucide="scan-barcode" class="w-4 h-4"></i> Masuk Workspace Prepare
+            </button>
+          </form>
+        `;
+        setTimeout(() => document.getElementById('prep-userid-input')?.focus(), 80);
+      } else if (tab === 'driver') {
+        area.innerHTML = `
+          <form onsubmit="submitDriverLogin(event)" class="space-y-4 animate-view">
+            <div class="p-3 rounded-2xl bg-blue-50 border border-blue-200/70 flex items-center gap-2.5 text-blue-800 text-xs font-semibold">
+              <i data-lucide="truck" class="w-4 h-4 text-blue-600 shrink-0"></i>
+              <span>Pilih nama Anda untuk mengambil job delivery & update status perjalanan.</span>
+            </div>
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Nama Driver</label>
+              <select id="drv-name-select" onchange="onDriverLoginSelect(this)" required class="w-full px-4 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl font-bold text-slate-800 text-sm outline-none focus:border-blue-600 focus:bg-white transition-all">
+                <option value="">Memuat daftar driver...</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Nomor Plat Kendaraan</label>
+              <input type="text" id="drv-plat-preview" readonly value="-" class="w-full px-4 py-3 bg-slate-100 border border-slate-200 rounded-2xl font-black text-slate-700 text-sm tracking-wider uppercase cursor-not-allowed">
+            </div>
+            <button type="submit" class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-black uppercase tracking-widest text-xs rounded-2xl shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all active:scale-95">
+              <i data-lucide="navigation" class="w-4 h-4"></i> Masuk Portal Driver
+            </button>
+          </form>
+        `;
+        populateLoginDropdowns();
+      } else {
+        area.innerHTML = `
+          <form onsubmit="submitAdminLogin(event)" class="space-y-4 animate-view">
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Admin User ID</label>
+              <input type="text" id="adm-userid" required placeholder="Masukkan User ID..." class="w-full px-4 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl font-bold text-slate-800 text-sm outline-none focus:border-slate-900 focus:bg-white transition-all">
+            </div>
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Password</label>
+              <input type="password" id="adm-password" required placeholder="••••••••" class="w-full px-4 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl font-bold text-slate-800 text-sm outline-none focus:border-slate-900 focus:bg-white transition-all">
+            </div>
+            <button type="submit" id="btn-adm-submit" class="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white font-black uppercase tracking-widest text-xs rounded-2xl shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95">
+              <i data-lucide="lock" class="w-4 h-4"></i> Login Dashboard Admin
+            </button>
+          </form>
+        `;
+      }
+      lucide.createIcons();
+    }
+
+    function onDriverLoginSelect(selectEl) {
+      const opt = selectEl.options[selectEl.selectedIndex];
+      const plat = opt ? (opt.getAttribute('data-plat') || '-') : '-';
+      document.getElementById('drv-plat-preview').value = plat;
+    }
+
+    async function submitPrepareLogin(e) {
+      e.preventDefault();
+      const inp = document.getElementById('prep-userid-input');
+      const uid = inp ? inp.value.trim() : '';
+      if (!uid) return showToast("Masukkan User ID terlebih dahulu", "error");
+
+      const btn = document.getElementById('btn-prep-login');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Memeriksa ID...`;
+      lucide.createIcons();
+
+      try {
+        const res = await BackendAPI.call('verifyPrepareByUserId', { userId: uid });
+        if (res.status === 'success') {
+          STATE.session = { role: 'prepare', name: res.nama, userId: uid };
+          localStorage.setItem('itsp_kbi_session', JSON.stringify(STATE.session));
+          closeLoginModal();
+          showToast(`Selamat bertugas, ${res.nama}`, "success");
+          enterActiveWorkspace();
+        } else {
+          await Dialog.alert("User ID Tidak Terdaftar", res.message);
+          inp.focus();
+        }
+      } catch (err) {
+        await Dialog.alert("Kesalahan Server", "Gagal memverifikasi User ID ke server.");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="scan-barcode" class="w-4 h-4"></i> Masuk Workspace Prepare`;
+          lucide.createIcons();
+        }
+      }
+    }
+
+    function submitDriverLogin(e) {
+      e.preventDefault();
+      const sel = document.getElementById('drv-name-select');
+      const driverName = sel.value;
+      const plat = document.getElementById('drv-plat-preview').value;
+      if (!driverName) return showToast("Silakan pilih nama driver", "error");
+
+      STATE.session = { role: 'driver', name: driverName, plat: plat };
+      localStorage.setItem('itsp_kbi_session', JSON.stringify(STATE.session));
+      closeLoginModal();
+      showToast(`Portal Driver aktif: ${driverName}`, "success");
+      enterActiveWorkspace();
+    }
+
+    async function submitAdminLogin(e) {
+      e.preventDefault();
+      const uid = document.getElementById('adm-userid').value.trim();
+      const pass = document.getElementById('adm-password').value.trim();
+      const btn = document.getElementById('btn-adm-submit');
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Memverifikasi...`;
+      lucide.createIcons();
+
+      try {
+        const res = await BackendAPI.call('verifyLogin', { userId: uid, password: pass });
+        if (res.status === 'success') {
+          STATE.session = { role: 'admin', name: res.nama };
+          localStorage.setItem('itsp_kbi_session', JSON.stringify(STATE.session));
+          closeLoginModal();
+          showToast(`Login berhasil: ${res.nama}`, "success");
+          enterActiveWorkspace();
+        } else {
+          await Dialog.alert("Akses Ditolak", res.message);
+        }
+      } catch (err) {
+        await Dialog.alert("Kesalahan Server", "Gagal menghubungi server verifikasi.");
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = `<i data-lucide="lock" class="w-4 h-4"></i> Login Dashboard Admin`;
+          lucide.createIcons();
+        }
+      }
+    }
+
+    function backToPublicDashboard() {
+      if (STATE.isCameraRunning) closeMobileCameraScanner();
+      openPublicDashboard();
+    }
+
+    async function logoutSession() {
+      const ok = await Dialog.confirm("Keluar Sesi", `Akhiri sesi aktif untuk <b>${STATE.session?.name || 'Pengguna'}</b> dan kembali ke Public Dashboard?`);
+      if (!ok) return;
+      if (STATE.isCameraRunning) await closeMobileCameraScanner();
+      localStorage.removeItem('itsp_kbi_session');
+      STATE.session = null;
+      STATE.cart = [];
+      openPublicDashboard();
+    }
+
+    function enterActiveWorkspace() {
+      if (!STATE.session) return openLoginModal();
+      STATE.activeView = 'workspace';
+      if (STATE.publicRefreshTimer) clearInterval(STATE.publicRefreshTimer);
+      if (STATE.session.role === 'prepare') return renderPrepareWorkspace();
+      if (STATE.session.role === 'driver') return renderDriverWorkspace();
+      if (STATE.session.role === 'admin') return renderAdminWorkspace();
+    }
+
+    /**
+     * ============================================================================
+     * 8. WORKSPACE A: PREPARE (PDA + KAMERA HP + REVISE ANTI-DOUBLE)
+     * ============================================================================
+     */
+    async function renderPrepareWorkspace() {
+      const root = document.getElementById('app-root');
+      root.innerHTML = `
+        <div class="min-h-screen flex flex-col bg-slate-50">
+          <!-- Compact Mobile-First Header dengan Tombol Kembali ke Public Dashboard -->
+          <header class="bg-[#0f172a] text-white h-16 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shadow-md">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button onclick="backToPublicDashboard()" title="Kembali ke Public Dashboard" class="p-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white transition-all shrink-0 flex items-center gap-1.5">
+                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                <span class="hidden sm:inline text-[11px] font-black uppercase">Dashboard</span>
+              </button>
+              <div class="w-9 h-8 bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">${KBI_LOGO_SVG}</div>
+              <div class="truncate">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-black text-sm tracking-tight uppercase">Prepare ITSP</span>
+                  <span class="px-1.5 py-0.5 rounded bg-red-600 text-[9px] font-black uppercase">Scanner</span>
+                </div>
+                <p class="text-[10px] text-slate-400 font-semibold truncate">PIC: ${STATE.session.name}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="reloadScannerMaster()" title="Refresh Master Part" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              </button>
+              <button onclick="logoutSession()" class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-600 text-rose-400 hover:text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Keluar</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Main Scanner Body -->
+          <main class="flex-1 w-full max-w-lg mx-auto p-4 space-y-4">
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-4 animate-view">
+              <!-- Step 1: Target Ritase + Muat Data Existing (Revise) -->
+              <div class="bg-blue-50/70 p-3.5 rounded-2xl border border-blue-100 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <label class="text-[10px] font-black text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
+                    <i data-lucide="truck" class="w-3.5 h-3.5"></i> 1. Target Ritase
+                  </label>
+                  <button onclick="loadExistingRitData(true)" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1 shadow-sm transition-all">
+                    <i data-lucide="folder-open" class="w-3 h-3"></i> Muat / Edit RIT
+                  </button>
+                </div>
+                <select id="prep-ritase" onchange="onRitaseSelectionChange()" class="w-full px-4 py-3 bg-white border-2 border-blue-200 rounded-xl font-black text-slate-900 text-base text-center outline-none focus:border-blue-600">
+                  <option value="1">RIT 1 (Pertama)</option>
+                  <option value="2">RIT 2 (Kedua)</option>
+                  <option value="3">RIT 3 (Ketiga)</option>
+                  <option value="4">RIT 4 (Keempat)</option>
+                  <option value="5">RIT 5 (Kelima)</option>
+                </select>
+                <div id="prep-revise-banner" class="hidden p-2.5 rounded-xl bg-amber-100/90 border border-amber-300 text-amber-900 text-[11px] font-bold flex items-center gap-2">
+                  <i data-lucide="edit-3" class="w-4 h-4 text-amber-700 shrink-0"></i>
+                  <span>Mode <b>REVISE / TAMBAH ORDER</b> aktif. Data tidak akan double di spreadsheet.</span>
+                </div>
+              </div>
+
+              <!-- Step 2: Barcode Input (PDA + Kamera HP) -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider">2. Scan Barcode (PDA / Kamera HP)</label>
+                  <span class="text-[10px] font-bold text-blue-600">Support HP & PDA</span>
+                </div>
+                <div class="flex items-stretch gap-2">
+                  <div class="relative flex-1">
+                    <i data-lucide="barcode" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
+                    <input type="text" id="prep-barcode" autocomplete="off" placeholder="Tembak PDA atau ketik ID..." class="w-full pl-11 pr-3 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl font-mono font-black text-sm sm:text-base text-slate-900 uppercase outline-none focus:border-red-500 focus:bg-white transition-all">
+                  </div>
+                  <button type="button" onclick="openMobileCameraScanner()" class="px-4 py-3.5 bg-[#FF2A00] hover:bg-red-700 text-white rounded-2xl font-black text-xs uppercase tracking-wider shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-all">
+                    <i data-lucide="camera" class="w-5 h-5"></i>
+                    <span>Kamera</span>
+                  </button>
+                </div>
+
+                <!-- Info Part Dikenali -->
+                <div id="prep-part-card" class="hidden mt-3 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-black text-emerald-700 uppercase flex items-center gap-1">
+                      <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Part Terverifikasi
+                    </span>
+                    <span id="prep-info-partno" class="font-black text-sm text-slate-900"></span>
+                  </div>
+                  <p id="prep-info-desc" class="text-[11px] font-bold text-slate-600 uppercase"></p>
+                  <div class="pt-1.5 border-t border-emerald-200/70 flex justify-between text-xs font-bold">
+                    <span class="text-slate-500">Isi/Box: <b id="prep-info-qtybox" class="text-slate-900">0</b> PCS</span>
+                    <span class="text-slate-500">Sisa PO: <b id="prep-info-remain" class="text-rose-600 font-black">0</b> PCS</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Step 3: Jumlah Box & Total PCS -->
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1.5">3. Jumlah Box</label>
+                  <input type="number" id="prep-box" min="1" disabled placeholder="0" class="w-full px-3 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl font-black text-xl text-center text-slate-900 outline-none focus:border-red-500 focus:bg-white disabled:opacity-40 transition-all">
+                </div>
+                <div class="bg-slate-900 rounded-2xl p-3 flex flex-col items-center justify-center text-white">
+                  <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Total Pieces</span>
+                  <div class="flex items-baseline gap-1 mt-0.5">
+                    <span id="prep-total-pcs" class="text-2xl font-black text-emerald-400">0</span>
+                    <span class="text-[10px] font-bold text-slate-400">PCS</span>
+                  </div>
+                </div>
+              </div>
+
+              <button id="btn-prep-add" onclick="addPrepareItemToCart()" disabled class="w-full py-4 bg-slate-900 hover:bg-red-600 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:pointer-events-none active:scale-95">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i> Tambah / Update Ke List
+              </button>
+            </div>
+
+            <!-- Card Keranjang List Prepare -->
+            <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden animate-view">
+              <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-black text-xs text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                  <i data-lucide="shopping-cart" class="w-4 h-4 text-[#FF2A00]"></i> List Prepare <span id="prep-cart-rit-label" class="text-blue-600">RIT 1</span>
+                </h3>
+                <span id="prep-cart-count" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-black text-[10px]">0 Item</span>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                  <thead class="bg-slate-50 text-[10px] font-black text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                      <th class="py-2.5 px-3">Part / Status</th>
+                      <th class="py-2.5 px-2 text-center">Box</th>
+                      <th class="py-2.5 px-3 text-right">Qty</th>
+                      <th class="py-2.5 px-2 text-center w-10"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="prep-cart-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+
+              <div class="p-4 bg-slate-50 border-t border-slate-200/70 flex items-center justify-between">
+                <span class="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Akumulasi</span>
+                <div id="prep-cart-summary" class="font-black text-slate-900 text-sm">0 BOX &bull; <span class="text-blue-600 text-lg">0 PCS</span></div>
+              </div>
+            </div>
+
+            <!-- Submit Batch Button -->
+            <button id="btn-prep-submit" onclick="submitPrepareBatch()" disabled class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:pointer-events-none active:scale-95">
+              <i data-lucide="send" class="w-4 h-4"></i> <span id="btn-prep-submit-text">Simpan & Kirim Notif WA/Email</span>
+            </button>
+          </main>
+
+          ${renderBrandFooter(false)}
+        </div>
+      `;
+      lucide.createIcons();
+      bindScannerEvents();
+      await reloadScannerMaster();
+      await loadExistingRitData(false);
+    }
+
+    async function reloadScannerMaster() {
+      setLoader(true, "Sinkronisasi Master Part...");
+      try {
+        STATE.masterMap = await BackendAPI.call('getMasterMapForScanner');
+      } catch (err) {
+        showToast("Gagal memuat Master Part", "error");
+      } finally {
+        setLoader(false);
+        const inp = document.getElementById('prep-barcode');
+        if (inp) inp.focus();
+      }
+    }
+
+    async function onRitaseSelectionChange() {
+      const rit = document.getElementById('prep-ritase')?.value || '1';
+      const lbl = document.getElementById('prep-cart-rit-label');
+      if (lbl) lbl.innerText = `RIT ${rit}`;
+      await loadExistingRitData(false);
+    }
+
+    async function loadExistingRitData(explicitClick = false) {
+      const rit = document.getElementById('prep-ritase')?.value || '1';
+      if (explicitClick) setLoader(true, `Memeriksa data RIT ${rit}...`);
+      try {
+        const res = await BackendAPI.call('getRitaseItemsForEdit', { ritase: rit });
+        if (res.status === 'success' && res.found && res.items && res.items.length > 0) {
+          STATE.isEditingExistingRit = true;
+          STATE.editingRevCount = res.revCount || 0;
+          STATE.cart = res.items.map(it => ({
+            barcode: String(it.barcode).toLowerCase(),
+            partNo: it.partNo,
+            description: it.description || '',
+            qtyBox: it.qtyBox || 1,
+            rit: String(rit),
+            boxes: Number(it.boxes) || 1,
+            qty: Number(it.qty) || 0,
+            isExisting: true
+          }));
+          document.getElementById('prep-revise-banner')?.classList.remove('hidden');
+          document.getElementById('btn-prep-submit-text').innerText = `Simpan REVISE RIT ${rit} & Kirim Notif`;
+          if (explicitClick) showToast(`Data RIT ${rit} dimuat untuk revisi/penambahan`, "warning");
+        } else {
+          STATE.isEditingExistingRit = false;
+          STATE.editingRevCount = 0;
+          STATE.cart = [];
+          document.getElementById('prep-revise-banner')?.classList.add('hidden');
+          document.getElementById('btn-prep-submit-text').innerText = `Simpan RIT ${rit} & Kirim Notif`;
+          if (explicitClick) showToast(`Belum ada data tersimpan pada RIT ${rit} hari ini`, "success");
+        }
+        renderPrepareCart();
+      } catch (err) {
+        if (explicitClick) showToast("Gagal memuat data RIT", "error");
+      } finally {
+        if (explicitClick) setLoader(false);
+      }
+    }
+
+    function bindScannerEvents() {
+      const inpBarcode = document.getElementById('prep-barcode');
+      const inpBox = document.getElementById('prep-box');
+
+      inpBarcode.addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          await validateScannedBarcode();
+        }
+      });
+
+      inpBox.addEventListener('input', () => {
+        const boxes = parseFloat(inpBox.value) || 0;
+        const total = boxes * STATE.currentQtyBox;
+        document.getElementById('prep-total-pcs').innerText = total;
+        document.getElementById('btn-prep-add').disabled = (total <= 0);
+      });
+
+      inpBox.addEventListener('keydown', async (e) => {
+        if (e.key === 'Enter' && !document.getElementById('btn-prep-add').disabled) {
+          e.preventDefault();
+          await addPrepareItemToCart();
+        }
+      });
+    }
+
+    async function validateScannedBarcode() {
+      const inpBarcode = document.getElementById('prep-barcode');
+      const inpBox = document.getElementById('prep-box');
+
+      let raw = inpBarcode.value.replace(/[^a-zA-Z0-9]/g, '');
+      if (!raw) return;
+
+      if (raw.length > 11) {
+        raw = raw.slice(0, -11);
+        inpBarcode.value = raw.toUpperCase();
+      }
+
+      const key = raw.toLowerCase();
+      const part = STATE.masterMap[key];
+
+      if (!part) {
+        try { navigator.vibrate([150, 80, 150]); } catch (e) {}
+        showToast("Barcode Tidak Terdaftar", "error");
+        resetScannerInput();
+        return;
+      }
+
+      // Cek apakah barcode sudah ada di cart saat ini (untuk mode revise / penambahan box)
+      const existingInCart = STATE.cart.find(c => c.barcode === key);
+      const effectiveRemain = (part.totalRemain || 0) + (existingInCart && existingInCart.isExisting ? existingInCart.qty : 0);
+
+      if (effectiveRemain <= 0) {
+        try { navigator.vibrate([200, 100, 200]); } catch (e) {}
+        await Dialog.alert("Sisa PO Habis", `Part <b>${part.partNo}</b> memiliki sisa PO <b>0 PCS</b>.`);
+        resetScannerInput();
+        return;
+      }
+
+      STATE.currentQtyBox = part.qtyBox || 1;
+      document.getElementById('prep-info-partno').innerText = part.partNo;
+      document.getElementById('prep-info-desc').innerText = part.description || '-';
+      document.getElementById('prep-info-qtybox').innerText = STATE.currentQtyBox;
+      document.getElementById('prep-info-remain').innerText = effectiveRemain;
+      document.getElementById('prep-part-card').classList.remove('hidden');
+
+      inpBox.disabled = false;
+      inpBox.value = '';
+      inpBox.focus();
+      try { navigator.vibrate(80); } catch (e) {}
+    }
+
+    async function addPrepareItemToCart() {
+      const barcode = document.getElementById('prep-barcode').value.trim().toLowerCase();
+      const boxes = parseFloat(document.getElementById('prep-box').value) || 0;
+      const rit = document.getElementById('prep-ritase').value;
+      const addQty = boxes * STATE.currentQtyBox;
+      const part = STATE.masterMap[barcode];
+
+      if (!part || addQty <= 0) return;
+
+      const existIdx = STATE.cart.findIndex(c => c.barcode === barcode);
+      const prevExistingQty = (existIdx >= 0 && STATE.cart[existIdx].isExisting) ? STATE.cart[existIdx].qty : 0;
+      const currentCartQty = existIdx >= 0 ? STATE.cart[existIdx].qty : 0;
+      const newTotalQty = currentCartQty + addQty;
+      const maxAllowed = (part.totalRemain || 0) + prevExistingQty;
+
+      if (newTotalQty > maxAllowed) {
+        await Dialog.alert("Over Kuota PO", `Total akumulasi (<b>${newTotalQty} PCS</b>) melebihi sisa kuota PO (<b>${maxAllowed} PCS</b>).`);
+        document.getElementById('prep-box').value = '';
+        document.getElementById('prep-box').focus();
+        return;
+      }
+
+      if (existIdx >= 0) {
+        STATE.cart[existIdx].boxes += boxes;
+        STATE.cart[existIdx].qty += addQty;
+      } else {
+        STATE.cart.unshift({
+          barcode,
+          partNo: part.partNo,
+          description: part.description || '',
+          qtyBox: STATE.currentQtyBox,
+          rit,
+          boxes,
+          qty: addQty,
+          isExisting: false
+        });
+      }
+
+      showToast("List Prepare diperbarui", "success");
+      renderPrepareCart();
+      resetScannerInput();
+    }
+
+    function resetScannerInput() {
+      const inpBarcode = document.getElementById('prep-barcode');
+      const inpBox = document.getElementById('prep-box');
+      if (!inpBarcode) return;
+      inpBarcode.value = '';
+      inpBox.value = '';
+      inpBox.disabled = true;
+      document.getElementById('prep-part-card').classList.add('hidden');
+      document.getElementById('prep-total-pcs').innerText = '0';
+      document.getElementById('btn-prep-add').disabled = true;
+      STATE.currentQtyBox = 0;
+      inpBarcode.focus();
+    }
+
+    function renderPrepareCart() {
+      const tbody = document.getElementById('prep-cart-tbody');
+      const countEl = document.getElementById('prep-cart-count');
+      const summaryEl = document.getElementById('prep-cart-summary');
+      const btnSubmit = document.getElementById('btn-prep-submit');
+
+      countEl.innerText = `${STATE.cart.length} Item`;
+      btnSubmit.disabled = STATE.cart.length === 0;
+
+      if (STATE.cart.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400 italic font-semibold">Belum ada part di list prepare RIT ini.</td></tr>`;
+        summaryEl.innerHTML = `0 BOX &bull; <span class="text-blue-600 text-lg">0 PCS</span>`;
+        return;
+      }
+
+      let totBox = 0, totPcs = 0;
+      tbody.innerHTML = STATE.cart.map((item, idx) => {
+        totBox += item.boxes;
+        totPcs += item.qty;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3">
+              <div class="font-black text-slate-900">${item.partNo}</div>
+              <div class="text-[10px] font-bold text-slate-500 mt-0.5 flex items-center gap-1">
+                ${item.isExisting
+                  ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-black">Tersimpan</span>'
+                  : '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-black">Baru</span>'}
+                <span>@${item.qtyBox || 1}/box</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-center font-black text-slate-700">${item.boxes}</td>
+            <td class="py-2.5 px-3 text-right font-black text-emerald-600">${item.qty}</td>
+            <td class="py-2.5 px-2 text-center">
+              <button onclick="removeCartItem(${idx})" class="p-1.5 text-rose-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-all">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      summaryEl.innerHTML = `${totBox} BOX &bull; <span class="text-blue-600 text-lg">${totPcs} PCS</span>`;
+      lucide.createIcons();
+    }
+
+    async function removeCartItem(idx) {
+      const ok = await Dialog.confirm("Hapus Item", "Hapus item ini dari List Prepare?");
+      if (!ok) return;
+      STATE.cart.splice(idx, 1);
+      renderPrepareCart();
+      showToast("Item dihapus dari list", "warning");
+    }
+
+    async function submitPrepareBatch() {
+      if (STATE.cart.length === 0) return;
+      const ritase = document.getElementById('prep-ritase').value;
+      const totalPcs = STATE.cart.reduce((s, i) => s + i.qty, 0);
+      const modeText = STATE.isEditingExistingRit ? "REVISE / UPDATE" : "BARU";
+
+      const ok = await Dialog.confirm(
+        `Simpan Prepare (${modeText})`,
+        `Simpan <b>${STATE.cart.length} Part</b> (${totalPcs} PCS) untuk <b>RIT ${ritase}</b>?<br><span class="text-xs text-slate-500">Data spreadsheet akan diperbarui tanpa duplikasi & notifikasi WA/Email otomatis terkirim.</span>`
+      );
+      if (!ok) return;
+
+      setLoader(true, "Menyimpan & Mengirim Notifikasi...");
+      try {
+        const res = await BackendAPI.call('submitBatchScanData', {
+          ritase: ritase,
+          pic: STATE.session.name,
+          items: STATE.cart
+        });
+        setLoader(false);
+        if (res.status === 'success') {
+          await Dialog.alert("Prepare Tersimpan", res.message.replace(/
+/g, '<br>'), 'success');
+          await reloadScannerMaster();
+          await loadExistingRitData(false);
+        } else {
+          await Dialog.alert("Gagal Diproses", res.message.replace(/
+/g, '<br>'));
+        }
+      } catch (err) {
+        setLoader(false);
+        await Dialog.alert("Error Koneksi", "Gagal mengirim data ke server.");
+      }
+    }
+
+    /* --- MOBILE CAMERA BARCODE SCANNER --- */
+    async function openMobileCameraScanner() {
+      const modal = document.getElementById('camera-scanner-modal');
+      const overlay = document.getElementById('camera-status-overlay');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      overlay.classList.remove('hidden');
+      lucide.createIcons();
+
+      try {
+        await LazyLibs.html5QrCode();
+        const cameras = await Html5Qrcode.getCameras();
+        const sel = document.getElementById('camera-device-select');
+
+        if (!cameras || cameras.length === 0) {
+          overlay.classList.add('hidden');
+          await closeMobileCameraScanner();
+          await Dialog.alert("Kamera Tidak Ditemukan", "Perangkat tidak memiliki kamera atau akses kamera ditolak.");
+          return;
+        }
+
+        sel.innerHTML = cameras.map((cam, idx) =>
+          `<option value="${cam.id}">${cam.label || `Kamera ${idx + 1}`}</option>`
+        ).join('');
+
+        const backCam = cameras.find(c => /back|rear|belakang|environment/i.test(c.label));
+        const chosenId = backCam ? backCam.id : cameras[cameras.length - 1].id;
+        sel.value = chosenId;
+
+        await startCameraStream(chosenId);
+      } catch (err) {
+        overlay.classList.add('hidden');
+        await closeMobileCameraScanner();
+        await Dialog.alert("Izin Kamera Diperlukan", "Pastikan izin kamera diberikan pada browser Anda.<br><span class='text-xs text-slate-400'>" + (err?.message || err) + "</span>");
+      }
+    }
+
+    async function startCameraStream(cameraId) {
+      const overlay = document.getElementById('camera-status-overlay');
+      overlay.classList.remove('hidden');
+
+      if (STATE.html5QrScanner && STATE.isCameraRunning) {
+        try { await STATE.html5QrScanner.stop(); } catch (e) {}
+        STATE.isCameraRunning = false;
+      }
+
+      if (!STATE.html5QrScanner) {
+        STATE.html5QrScanner = new Html5Qrcode("qr-reader-container");
+      }
+
+      STATE.torchOn = false;
+      document.getElementById('btn-camera-torch').classList.add('hidden');
+
+      await STATE.html5QrScanner.start(
+        cameraId,
+        {
+          fps: 15,
+          qrbox: { width: 250, height: 150 },
+          aspectRatio: 1.333333
+        },
+        async (decodedText) => {
+          if (!STATE.isCameraRunning) return;
+          playBeepSound();
+          try { navigator.vibrate(100); } catch (e) {}
+          await closeMobileCameraScanner();
+          const inpBarcode = document.getElementById('prep-barcode');
+          if (inpBarcode) {
+            inpBarcode.value = decodedText.trim();
+            await validateScannedBarcode();
+          }
+        },
+        () => {}
+      );
+
+      STATE.isCameraRunning = true;
+      overlay.classList.add('hidden');
+
+      try {
+        const caps = STATE.html5QrScanner.getRunningTrackCapabilities();
+        if (caps && caps.torch) {
+          document.getElementById('btn-camera-torch').classList.remove('hidden');
+        }
+      } catch (e) {}
+    }
+
+    async function switchCameraDevice(cameraId) {
+      if (!cameraId) return;
+      try {
+        await startCameraStream(cameraId);
+      } catch (e) {
+        showToast("Gagal mengganti lensa kamera", "error");
+      }
+    }
+
+    async function toggleCameraTorch() {
+      if (!STATE.html5QrScanner || !STATE.isCameraRunning) return;
+      try {
+        STATE.torchOn = !STATE.torchOn;
+        await STATE.html5QrScanner.applyVideoConstraints({
+          advanced: [{ torch: STATE.torchOn }]
+        });
+        const btn = document.getElementById('btn-camera-torch');
+        btn.classList.toggle('bg-amber-500', STATE.torchOn);
+        btn.classList.toggle('text-slate-950', STATE.torchOn);
+      } catch (e) {
+        showToast("Senter tidak didukung kamera ini", "warning");
+      }
+    }
+
+    async function closeMobileCameraScanner() {
+      const modal = document.getElementById('camera-scanner-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+
+      if (STATE.html5QrScanner && STATE.isCameraRunning) {
+        try {
+          await STATE.html5QrScanner.stop();
+        } catch (e) {}
+        STATE.isCameraRunning = false;
+      }
+      STATE.torchOn = false;
+    }
+
+    /**
+     * ============================================================================
+     * 9. WORKSPACE B: DRIVER (GRABFOOD-STYLE ORDER LIFECYCLE & MILESTONE)
+     * ============================================================================
+     */
+    async function renderDriverWorkspace() {
+      const root = document.getElementById('app-root');
+      root.innerHTML = `
+        <div class="min-h-screen bg-[#0f172a] text-slate-100 flex flex-col justify-between">
+          <!-- Header Driver -->
+          <header class="bg-slate-950/70 border-b border-slate-800 h-16 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <button onclick="backToPublicDashboard()" title="Kembali ke Public Dashboard" class="p-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white transition-all shrink-0 flex items-center gap-1.5">
+                <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                <span class="hidden sm:inline text-[11px] font-black uppercase">Dashboard</span>
+              </button>
+              <div class="w-9 h-8 bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">${KBI_LOGO_SVG}</div>
+              <div class="truncate">
+                <h1 class="font-black text-sm tracking-tight text-white uppercase truncate">${STATE.session.name}</h1>
+                <p class="text-[10px] font-bold text-blue-400 uppercase tracking-wider">${STATE.session.plat} &bull; Portal Driver</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="refreshDriverJobs()" title="Refresh Job" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition-all">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              </button>
+              <button onclick="logoutSession()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5 transition-all">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Keluar</span>
+              </button>
+            </div>
+          </header>
+
+          <!-- Main Driver Job List -->
+          <main class="flex-1 w-full max-w-xl mx-auto p-4 space-y-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 flex items-center justify-between">
+              <div>
+                <p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Tugas Pengiriman Hari Ini</p>
+                <p class="text-xs text-slate-300 mt-0.5">Ambil job <b>Ready Pickup</b> & update setiap tahap perjalanan.</p>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-blue-500/15 border border-blue-500/30 text-blue-400 text-[10px] font-black uppercase">${todayStr}</span>
+            </div>
+
+            <div id="driver-jobs-container" class="space-y-4"></div>
+          </main>
+
+          ${renderBrandFooter(true)}
+        </div>
+      `;
+      lucide.createIcons();
+      await refreshDriverJobs();
+    }
+
+    async function refreshDriverJobs() {
+      setLoader(true, "Memuat Daftar Job Delivery...");
+      try {
+        STATE.deliveryJobs = await BackendAPI.call('getDeliveryJobs');
+        renderDriverJobCards();
+      } catch (err) {
+        showToast("Gagal memuat daftar job", "error");
+      } finally {
+        setLoader(false);
+      }
+    }
+
+    function renderDriverJobCards() {
+      const container = document.getElementById('driver-jobs-container');
+      if (!container) return;
+
+      const todayJobs = (STATE.deliveryJobs || []).filter(j => String(j.tanggal) === todayStr);
+
+      if (todayJobs.length === 0) {
+        container.innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-10 text-center space-y-2">
+            <i data-lucide="clock" class="w-10 h-10 text-slate-500 mx-auto"></i>
+            <h3 class="text-sm font-black text-white uppercase">Belum Ada Order Siap Kirim</h3>
+            <p class="text-xs text-slate-400">Menunggu tim Prepare menyelesaikan scan order hari ini.</p>
+          </div>
+        `;
+        lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = todayJobs.map(job => {
+        const curIdx = DELIVERY_MILESTONES.findIndex(m => m.key === job.status);
+        const isClosed = job.status === 'Tiba di KBI';
+        const isReady = job.status === 'Ready Pickup';
+        const nextMilestone = (!isClosed && curIdx >= 0 && curIdx + 1 < DELIVERY_MILESTONES.length)
+          ? DELIVERY_MILESTONES[curIdx + 1]
+          : null;
+
+        const isTakenByOther = !isReady && job.driverName && job.driverName !== STATE.session.name;
+
+        return `
+          <div class="bg-slate-900 border ${isClosed ? 'border-emerald-500/30' : isReady ? 'border-amber-500/40' : 'border-blue-500/40'} rounded-[2rem] p-5 shadow-xl space-y-4 animate-view">
+            <!-- Top Row -->
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-[#FF2A00] text-white flex flex-col items-center justify-center font-black">
+                  <span class="text-[8px] uppercase opacity-80">RIT</span>
+                  <span class="text-xl leading-none">${job.ritase}</span>
+                </div>
+                <div>
+                  <h3 class="font-black text-base text-white">Order Delivery RIT ${job.ritase}</h3>
+                  <p class="text-xs text-slate-400 font-semibold">${job.totalPart || 0} Part &bull; ${job.totalBox || 0} Box &bull; <b class="text-white">${job.totalPcs || 0} PCS</b></p>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full text-[10px] font-black uppercase ${
+                isClosed ? 'bg-emerald-500/20 text-emerald-400' : isReady ? 'bg-amber-500/20 text-amber-400' : 'bg-blue-500/20 text-blue-400'
+              }">${job.status}</span>
+            </div>
+
+            <!-- Milestone Vertical Timeline -->
+            <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+              ${DELIVERY_MILESTONES.map((m, idx) => {
+                const done = idx <= curIdx;
+                const current = idx === curIdx;
+                const tVal = (job.timestamps && job.timestamps[m.key]) || '';
+                return `
+                  <div class="flex items-center justify-between text-xs ${done ? 'text-white' : 'text-slate-500'}">
+                    <div class="flex items-center gap-2.5">
+                      <span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black ${
+                        current ? 'bg-blue-500 text-white ring-4 ring-blue-500/25' : done ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-500'
+                      }">${done ? '✓' : idx + 1}</span>
+                      <span class="${current ? 'font-black text-blue-400' : done ? 'font-bold' : 'font-medium'}">${m.label}</span>
+                    </div>
+                    <span class="font-mono text-[11px] ${done ? 'text-emerald-400 font-bold' : 'text-slate-600'}">${tVal || '--:--'}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Action Button Next Step -->
+            ${isClosed ? `
+              <div class="py-3.5 px-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-center text-xs font-black uppercase tracking-wider">
+                Delivery Selesai &bull; Driver: ${job.driverName} (${job.plat})
+              </div>
+            ` : isTakenByOther ? `
+              <div class="py-3.5 px-4 rounded-2xl bg-slate-800 text-slate-400 text-center text-xs font-bold">
+                Sedang ditangani oleh driver: <b class="text-white">${job.driverName}</b> (${job.plat})
+              </div>
+            ` : nextMilestone ? `
+              <button onclick="advanceDriverMilestone('${job.jobId}', '${nextMilestone.key}', '${nextMilestone.label}')" class="w-full py-4 ${isReady ? 'bg-emerald-600 hover:bg-emerald-500 shadow-emerald-600/25' : 'bg-blue-600 hover:bg-blue-500 shadow-blue-600/25'} text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95">
+                <i data-lucide="arrow-right-circle" class="w-5 h-5"></i>
+                <span>${isReady ? 'Ambil Job & Berangkat dari KBI' : `Update: ${nextMilestone.label}`}</span>
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    async function advanceDriverMilestone(jobId, nextStatus, label) {
+      const ok = await Dialog.confirm(
+        "Update Status Perjalanan",
+        `Konfirmasi status pengiriman menjadi:<br><b class="text-blue-600 text-base">${label}</b>?`
+      );
+      if (!ok) return;
+
+      setLoader(true, "Memperbarui Status Pengiriman...");
+      try {
+        const res = await BackendAPI.call('updateJobMilestone', {
+          jobId,
+          nextStatus,
+          driverName: STATE.session.name,
+          plat: STATE.session.plat
+        });
+        setLoader(false);
+        if (res.status === 'success') {
+          showToast(`Status: ${nextStatus}`, "success");
+          await refreshDriverJobs();
+        } else {
+          await Dialog.alert("Gagal Update", res.message || "Terjadi kesalahan.");
+        }
+      } catch (err) {
+        setLoader(false);
+        showToast("Gagal menghubungi server", "error");
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 10. WORKSPACE C: ADMIN (LIVE TRACKER, SETTINGS WA/EMAIL, MONITORING, DLL)
+     * ============================================================================
+     */
+    async function renderAdminWorkspace() {
+      const root = document.getElementById('app-root');
+      const isDesktop = window.innerWidth >= 1024;
+      const isOpen = STATE.sidebarOpen;
+
+      root.innerHTML = `
+        <div id="admin-shell" class="flex h-screen overflow-hidden bg-slate-50">
+          <!-- Mobile Backdrop -->
+          <div id="mobile-sidebar-backdrop" onclick="toggleAdminSidebar(false)" class="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px] z-30 lg:hidden ${(!isDesktop && isOpen) ? '' : 'hidden'}"></div>
+
+          <!-- Sidebar Navigation -->
+          <aside id="admin-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 bg-[#0f172a] text-white flex flex-col transition-all duration-300 ease-in-out overflow-hidden shrink-0 ${
+            isOpen
+              ? 'w-64 translate-x-0 border-r border-slate-800/80'
+              : 'w-64 -translate-x-full lg:translate-x-0 lg:w-0 lg:border-0'
+          }">
+            <div class="w-64 flex flex-col h-full">
+              <!-- Brand Header -->
+              <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800/80 shrink-0">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-8 bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">${KBI_LOGO_SVG}</div>
+                  <div>
+                    <span class="font-black text-sm tracking-tight uppercase block leading-none">ITSP LOG</span>
+                    <span class="text-[9px] font-bold text-[#FF2A00] uppercase tracking-widest">PT. Kyoraku</span>
+                  </div>
+                </div>
+                <button onclick="toggleAdminSidebar(false)" title="Sembunyikan Menu" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="panel-left-close" class="w-5 h-5"></i>
+                </button>
+              </div>
+
+              <!-- Menu List -->
+              <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto no-scrollbar">
+                <p class="px-3 text-[9px] font-black uppercase tracking-widest text-slate-500 mb-2">Live & Monitoring</p>
+                <button onclick="switchAdminTab('live-tracker')" id="nav-live-tracker" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="activity" class="w-4 h-4 shrink-0"></i> Live Delivery Tracker
+                </button>
+                <button onclick="switchAdminTab('monitoring')" id="nav-monitoring" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i> Monitoring Ritase
+                </button>
+
+                <p class="px-3 pt-4 text-[9px] font-black uppercase tracking-widest text-slate-500 mb-2">Logistik & Database</p>
+                <button onclick="switchAdminTab('prepare-part')" id="nav-prepare-part" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="clipboard-list" class="w-4 h-4 shrink-0"></i> Prepare Part
+                </button>
+                <button onclick="switchAdminTab('data-intac')" id="nav-data-intac" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="upload-cloud" class="w-4 h-4 shrink-0"></i> Data Intac (18 Col)
+                </button>
+                <button onclick="switchAdminTab('data-po')" id="nav-data-po" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="shopping-bag" class="w-4 h-4 shrink-0"></i> Data PO (16 Col)
+                </button>
+                <button onclick="switchAdminTab('master-part')" id="nav-master-part" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="database" class="w-4 h-4 shrink-0"></i> Master Part
+                </button>
+                <button onclick="switchAdminTab('history-scan')" id="nav-history-scan" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="history" class="w-4 h-4 shrink-0"></i> Riwayat Scan
+                </button>
+
+                <p class="px-3 pt-4 text-[9px] font-black uppercase tracking-widest text-slate-500 mb-2">Konfigurasi</p>
+                <button onclick="switchAdminTab('notif-settings')" id="nav-notif-settings" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
+                  <i data-lucide="bell-ring" class="w-4 h-4 shrink-0"></i> Pengaturan WA & Email
+                </button>
+              </nav>
+
+              <!-- User & Public Dashboard Footer -->
+              <div class="p-3 border-t border-slate-800/80 space-y-2 shrink-0">
+                <button onclick="backToPublicDashboard()" class="w-full py-2.5 px-3 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
+                  <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Public Live Dashboard
+                </button>
+                <div class="px-3 py-2 rounded-xl bg-slate-800/60 flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center font-black text-xs uppercase shrink-0">AD</div>
+                  <div class="overflow-hidden">
+                    <p class="text-xs font-bold text-white truncate">${STATE.session.name}</p>
+                    <p class="text-[10px] text-slate-400">Administrator</p>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <button onclick="toggleAdminSidebar(false)" class="py-2.5 px-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
+                    <i data-lucide="panel-left-close" class="w-3.5 h-3.5"></i> Hide
+                  </button>
+                  <button onclick="logoutSession()" class="py-2.5 px-2 rounded-xl bg-rose-500/15 hover:bg-rose-600 text-rose-400 hover:text-white text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Keluar
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Right Content Area -->
+          <div id="admin-main" class="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
+            <header class="bg-white border-b border-slate-200 h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 no-print">
+              <div class="flex items-center gap-3 min-w-0">
+                <button onclick="toggleAdminSidebar()" id="btn-toggle-sidebar" title="Tampilkan / Sembunyikan Menu" class="p-2.5 rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-900 hover:text-white transition-all shrink-0">
+                  <i data-lucide="${isOpen ? 'panel-left-close' : 'panel-left-open'}" class="w-5 h-5"></i>
+                </button>
+                <div class="truncate">
+                  <h2 id="admin-page-title" class="text-sm sm:text-lg font-black text-slate-900 uppercase tracking-tight truncate">Live Delivery Tracker</h2>
+                  <p class="text-[10px] font-bold text-slate-400 hidden sm:block">Internal System Administrasi Logistic KBI</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button onclick="backToPublicDashboard()" class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all">
+                  <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Public View</span>
+                </button>
+                <button onclick="refreshAdminAllData()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-600 text-xs font-black uppercase tracking-wider flex items-center gap-1.5 transition-all">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">Sinkronisasi</span>
+                </button>
+              </div>
+            </header>
+
+            <main id="admin-view-body" class="flex-1 overflow-y-auto p-4 sm:p-6 custom-scroll flex flex-col justify-between">
+              <div id="admin-tab-content" class="flex-1"></div>
+              ${renderBrandFooter(false)}
+            </main>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('excel-file-input').onchange = handleExcelUpload;
+      lucide.createIcons();
+      await refreshAdminAllData();
+    }
+
+    function toggleAdminSidebar(forceState) {
+      const sb = document.getElementById('admin-sidebar');
+      const bd = document.getElementById('mobile-sidebar-backdrop');
+      const btn = document.getElementById('btn-toggle-sidebar');
+      if (!sb) return;
+
+      const nextState = typeof forceState === 'boolean' ? forceState : !STATE.sidebarOpen;
+      STATE.sidebarOpen = nextState;
+
+      if (window.innerWidth >= 1024) {
+        localStorage.setItem('itsp_kbi_sidebar', String(nextState));
+      }
+
+      if (nextState) {
+        sb.classList.remove('-translate-x-full', 'lg:w-0', 'lg:border-0');
+        sb.classList.add('w-64', 'translate-x-0', 'border-r', 'border-slate-800/80');
+        if (window.innerWidth < 1024 && bd) bd.classList.remove('hidden');
+      } else {
+        sb.classList.add('-translate-x-full', 'lg:w-0', 'lg:border-0');
+        sb.classList.remove('translate-x-0', 'border-r', 'border-slate-800/80');
+        if (bd) bd.classList.add('hidden');
+      }
+
+      if (btn) {
+        btn.innerHTML = `<i data-lucide="${nextState ? 'panel-left-close' : 'panel-left-open'}" class="w-5 h-5"></i>`;
+        lucide.createIcons();
+      }
+
+      setTimeout(() => {
+        if (STATE.chartInstance) STATE.chartInstance.resize();
+      }, 320);
+    }
+
+    async function refreshAdminAllData() {
+      setLoader(true, "Menyinkronkan Database ITSP...");
+      try {
+        const res = await BackendAPI.call('getAllData');
+        applyAdminDataFilter(res);
+        await switchAdminTab(STATE.adminTab);
+      } catch (err) {
+        showToast("Gagal sinkronisasi data", "error");
+      } finally {
+        setLoader(false);
+      }
+    }
+
+    function applyAdminDataFilter(res) {
+      STATE.masterParts = res.masterParts || [];
+      const validSet = new Set(STATE.masterParts.map(p => String(p.partno || '').toLowerCase().trim()));
+
+      STATE.deliveryData = (res.deliveryData || []).filter(d => validSet.has(String(d.partid || '').toLowerCase().trim()));
+      STATE.poData = (res.poData || []).filter(p => validSet.has(String(p.partid || '').toLowerCase().trim()));
+      STATE.prepareData = (res.prepareData || []).filter(item => {
+        let pNo = Array.isArray(item) ? String(item[1] || '') : String(item.partnumber || item.partno || '');
+        return validSet.has(pNo.toLowerCase().trim());
+      });
+      STATE.historyScan = res.historyScan || [];
+      if (res.deliveryJobs) STATE.deliveryJobs = res.deliveryJobs;
+      if (res.settings) STATE.notifSettings = res.settings;
+    }
+
+    async function switchAdminTab(tabId) {
+      STATE.adminTab = tabId;
+      if (window.innerWidth < 1024) toggleAdminSidebar(false);
+
+      document.querySelectorAll('.admin-nav-btn').forEach(btn => {
+        btn.classList.remove('bg-blue-600', 'text-white', 'shadow-lg');
+        btn.classList.add('text-slate-400');
+      });
+      const activeBtn = document.getElementById(`nav-${tabId}`);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-400');
+        activeBtn.classList.add('bg-blue-600', 'text-white', 'shadow-lg');
+      }
+
+      const titleEl = document.getElementById('admin-page-title');
+      const contentEl = document.getElementById('admin-tab-content');
+
+      if (tabId === 'live-tracker') {
+        titleEl.innerText = "Live Delivery & Milestone Tracker";
+        renderAdminLiveTracker(contentEl);
+      } else if (tabId === 'monitoring') {
+        titleEl.innerText = "Monitoring Delivery Ritase";
+        await renderAdminMonitoring(contentEl);
+      } else if (tabId === 'prepare-part') {
+        titleEl.innerText = "Prepare Part & Scheduling";
+        renderAdminPreparePart(contentEl);
+      } else if (tabId === 'data-intac' || tabId === 'data-po') {
+        titleEl.innerText = tabId === 'data-intac' ? "Upload Data Intac (18 Kolom)" : "Upload Data PO (16 Kolom)";
+        renderAdminUpload(contentEl, tabId);
+      } else if (tabId === 'master-part') {
+        titleEl.innerText = "Database Master Part";
+        renderAdminMasterPart(contentEl);
+      } else if (tabId === 'history-scan') {
+        titleEl.innerText = "Riwayat Scan Lapangan";
+        renderAdminHistoryScan(contentEl);
+      } else if (tabId === 'notif-settings') {
+        titleEl.innerText = "Pengaturan Notifikasi WA & Email";
+        renderAdminNotifSettings(contentEl);
+      }
+      lucide.createIcons();
+    }
+
+    /* --- 10.1 ADMIN TAB: LIVE DELIVERY TRACKER --- */
+    function renderAdminLiveTracker(container) {
+      const jobs = STATE.deliveryJobs || [];
+      container.innerHTML = `
+        <div class="space-y-4 animate-view">
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 class="font-black text-sm text-slate-900 uppercase">Papan Pelacakan Perjalanan Armada (GrabFood Style)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Pantau waktu persiapan gudang hingga kepulangan armada dari ITSP ke KBI.</p>
+            </div>
+            <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 font-black text-xs uppercase">${jobs.length} Total Job</span>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto custom-scroll">
+              <table class="w-full text-center text-[11px] clear-table border-collapse">
+                <thead class="bg-slate-100 text-[10px] font-black text-slate-700 uppercase whitespace-nowrap">
+                  <tr>
+                    <th class="px-3 py-3">Tanggal</th>
+                    <th class="px-3 py-3">RIT</th>
+                    <th class="px-3 py-3">Muatan</th>
+                    <th class="px-3 py-3">Status Saat Ini</th>
+                    <th class="px-3 py-3">Driver & Plat</th>
+                    <th class="px-3 py-3">Ready</th>
+                    <th class="px-3 py-3">Berangkat</th>
+                    <th class="px-3 py-3">IN ITSP</th>
+                    <th class="px-3 py-3">Proses</th>
+                    <th class="px-3 py-3">OUT ITSP</th>
+                    <th class="px-3 py-3">Tiba KBI</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  ${jobs.length === 0 ? `<tr><td colspan="11" class="py-10 text-slate-400 italic">Belum ada data pengiriman tercatat.</td></tr>` : jobs.map(j => {
+                    const ts = j.timestamps || {};
+                    return `
+                      <tr class="hover:bg-slate-50 whitespace-nowrap">
+                        <td class="px-3 py-2.5 font-bold">${j.tanggal}</td>
+                        <td class="px-3 py-2.5 font-black text-slate-900">RIT ${j.ritase}</td>
+                        <td class="px-3 py-2.5 font-bold text-blue-600">${j.totalPart} Part (${j.totalPcs} PCS)</td>
+                        <td class="px-3 py-2.5 font-black uppercase text-[10px]">${j.status}</td>
+                        <td class="px-3 py-2.5 font-bold">${j.driverName ? `${j.driverName} (${j.plat})` : '-'}</td>
+                        <td class="px-3 py-2.5 font-mono">${ts['Ready Pickup'] || '-'}</td>
+                        <td class="px-3 py-2.5 font-mono">${ts['Berangkat KBI'] || '-'}</td>
+                        <td class="px-3 py-2.5 font-mono">${ts['IN di ITSP'] || '-'}</td>
+                        <td class="px-3 py-2.5 font-mono">${ts['Proses di ITSP'] || '-'}</td>
+                        <td class="px-3 py-2.5 font-mono">${ts['OUT di ITSP'] || '-'}</td>
+                        <td class="px-3 py-2.5 font-mono font-black text-emerald-700">${ts['Tiba di KBI'] || '-'}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /* --- 10.2 ADMIN TAB: PENGATURAN WA & EMAIL --- */
+    function renderAdminNotifSettings(container) {
+      const s = STATE.notifSettings || { waTargets: '', emailTargets: '', waToken: '', enableNotif: true };
+      container.innerHTML = `
+        <div class="max-w-2xl bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5 animate-view">
+          <div class="flex items-center gap-3 pb-4 border-b border-slate-100">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <i data-lucide="bell-ring" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h3 class="font-black text-base text-slate-900 uppercase">Konfigurasi Penerima Notifikasi Otomatis</h3>
+              <p class="text-xs text-slate-500">Notifikasi terkirim otomatis setiap selesai Prepare Baru maupun Revise/Update Order.</p>
+            </div>
+          </div>
+
+          <form onsubmit="saveNotifSettingsForm(event)" class="space-y-4">
+            <div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200">
+              <div>
+                <p class="text-xs font-black text-slate-900 uppercase">Aktifkan Notifikasi Otomatis</p>
+                <p class="text-[11px] text-slate-500">Kirim pesan WA & Email saat operator menekan Simpan Prepare</p>
+              </div>
+              <input type="checkbox" id="set-enable-notif" ${s.enableNotif !== false ? 'checked' : ''} class="w-5 h-5 accent-emerald-600 cursor-pointer">
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Nomor WhatsApp Tujuan (Pisahkan dengan koma)</label>
+              <input type="text" id="set-wa-targets" value="${s.waTargets || ''}" placeholder="Contoh: 6281818649770,6281234567890" class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl font-mono font-bold text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white">
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Alamat Email Tujuan (Pisahkan dengan koma)</label>
+              <textarea id="set-email-targets" rows="2" placeholder="delivery@kyoraku.co.id,ppic01@kyoraku.co.id" class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl font-bold text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white">${s.emailTargets || ''}</textarea>
+            </div>
+
+            <div>
+              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">API Token WhatsApp Gateway (Fonnte)</label>
+              <input type="text" id="set-wa-token" value="${s.waToken || ''}" placeholder="Masukkan Token Fonnte..." class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl font-mono font-bold text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white">
+            </div>
+
+            <button type="submit" class="w-full py-4 bg-slate-900 hover:bg-emerald-600 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95">
+              <i data-lucide="save" class="w-4 h-4"></i> Simpan Pengaturan Notifikasi
+            </button>
+          </form>
+        </div>
+      `;
+    }
+
+    async function saveNotifSettingsForm(e) {
+      e.preventDefault();
+      const payload = {
+        enableNotif: document.getElementById('set-enable-notif').checked,
+        waTargets: document.getElementById('set-wa-targets').value.trim(),
+        emailTargets: document.getElementById('set-email-targets').value.trim(),
+        waToken: document.getElementById('set-wa-token').value.trim()
+      };
+      setLoader(true, "Menyimpan Pengaturan...");
+      try {
+        const res = await BackendAPI.call('saveNotifSettings', payload);
+        STATE.notifSettings = payload;
+        setLoader(false);
+        showToast(res.message || "Pengaturan tersimpan", "success");
+      } catch (err) {
+        setLoader(false);
+        showToast("Gagal menyimpan pengaturan", "error");
+      }
+    }
+
+    /* --- 10.3 ADMIN TAB: MONITORING RITASE --- */
+    async function renderAdminMonitoring(container) {
+      const monthOpts = MONTHS.map((m, i) => `<option value="${i}" ${STATE.selectedMonth === i ? 'selected' : ''}>${m}</option>`).join('');
+      container.innerHTML = `
+        <div class="space-y-4 animate-view">
+          <div class="flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+              <input type="text" value="${STATE.searchPart}" oninput="STATE.searchPart = this.value; updateMonitoringChartAndTable();" placeholder="Cari Part Number..." class="w-full pl-11 pr-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-bold outline-none focus:border-blue-600 shadow-sm">
+            </div>
+            <select onchange="STATE.selectedMonth = parseInt(this.value); updateMonitoringChartAndTable();" class="w-full sm:w-48 px-4 py-2.5 bg-white border border-slate-200 rounded-2xl text-xs font-black uppercase text-slate-700 outline-none focus:border-blue-600 shadow-sm cursor-pointer">
+              ${monthOpts}
+            </select>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div class="lg:col-span-2 bg-white p-5 rounded-3xl border border-slate-200 shadow-sm">
+              <h3 class="text-[11px] font-black text-slate-500 uppercase tracking-wider mb-3 flex items-center gap-2">
+                <i data-lucide="bar-chart-3" class="w-4 h-4 text-blue-600"></i> Actual Delivery vs PO Plan
+              </h3>
+              <div class="h-52 w-full"><canvas id="monitoring-chart"></canvas></div>
+            </div>
+
+            <div class="flex flex-col justify-between gap-3">
+              <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0"><i data-lucide="trending-up" class="w-6 h-6"></i></div>
+                <div>
+                  <p class="text-[10px] font-black text-slate-400 uppercase">Total Actual Delivery</p>
+                  <p id="kpi-total-deliv" class="text-2xl font-black text-slate-900">0</p>
+                </div>
+              </div>
+              <div class="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm flex items-center gap-4">
+                <div class="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="shopping-bag" class="w-6 h-6"></i></div>
+                <div>
+                  <p class="text-[10px] font-black text-slate-400 uppercase">Total PO Plan</p>
+                  <p id="kpi-total-po" class="text-2xl font-black text-slate-900">0</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="exportMonitoringExcel()" class="py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-[11px] uppercase tracking-wider shadow-sm flex items-center justify-center gap-1.5 transition-all">
+                  <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export Excel
+                </button>
+                <button onclick="exportMonitoringPDF()" class="py-3 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black text-[11px] uppercase tracking-wider shadow-sm flex items-center justify-center gap-1.5 transition-all">
+                  <i data-lucide="file-text" class="w-4 h-4"></i> Export PDF
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="monitoring-matrix-wrap" class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden"></div>
+        </div>
+      `;
+      await LazyLibs.chart();
+      updateMonitoringChartAndTable();
+    }
+
+    function updateMonitoringChartAndTable() {
+      const filteredMaster = STATE.masterParts.filter(p =>
+        String(p.partno || '').toLowerCase().includes(STATE.searchPart.toLowerCase())
+      );
+      const labels = filteredMaster.map(p => p.partno);
+
+      const delivVals = labels.map(partNo =>
+        STATE.deliveryData
+          .filter(d => String(d.partid).toLowerCase() === String(partNo).toLowerCase() && new Date(d.date).getMonth() === STATE.selectedMonth)
+          .reduce((s, a) => s + (parseFloat(a.qty_received) || parseFloat(a.qty) || 0), 0)
+      );
+
+      const poVals = labels.map(partNo =>
+        STATE.poData
+          .filter(p => String(p.partid).toLowerCase() === String(partNo).toLowerCase() && new Date(p.date).getMonth() === STATE.selectedMonth)
+          .reduce((s, a) => s + (parseFloat(a.qty) || 0), 0)
+      );
+
+      document.getElementById('kpi-total-deliv').innerText = delivVals.reduce((a, b) => a + b, 0).toLocaleString('id-ID');
+      document.getElementById('kpi-total-po').innerText = poVals.reduce((a, b) => a + b, 0).toLocaleString('id-ID');
+
+      const ctx = document.getElementById('monitoring-chart');
+      if (ctx && window.Chart) {
+        if (STATE.chartInstance) STATE.chartInstance.destroy();
+        STATE.chartInstance = new Chart(ctx, {
+          data: {
+            labels,
+            datasets: [
+              { type: 'bar', label: 'Actual Delivery', data: delivVals, backgroundColor: '#2563eb', borderRadius: 6 },
+              { type: 'line', label: 'PO Plan', data: poVals, borderColor: '#f59e0b', backgroundColor: 'transparent', tension: 0.3, pointRadius: 4, borderWidth: 3 }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: { y: { beginAtZero: true }, x: { ticks: { font: { size: 10 } } } }
+          }
+        });
+      }
+
+      const wrap = document.getElementById('monitoring-matrix-wrap');
+      const dates = [...new Set(
+        STATE.deliveryData
+          .filter(d => d.date && new Date(d.date).getMonth() === STATE.selectedMonth)
+          .map(d => d.date)
+      )].sort();
+
+      if (dates.length === 0) {
+        wrap.innerHTML = `<div class="py-16 text-center text-slate-400 font-bold text-xs uppercase tracking-widest">Belum ada transaksi delivery di bulan ${MONTHS[STATE.selectedMonth]}</div>`;
+        return;
+      }
+
+      wrap.innerHTML = `
+        <div class="overflow-x-auto custom-scroll">
+          <table id="monitoring-export-table" class="w-full text-left text-[11px] clear-table border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-[10px] font-black text-slate-700 uppercase">
+                <th class="sticky-col left-0 bg-slate-100 z-20 min-w-[125px] px-3 py-2.5">Part Number</th>
+                <th class="sticky-col left-[125px] bg-slate-100 z-20 min-w-[160px] px-3 py-2.5 date-separator">Description</th>
+                ${dates.map(d => `<th colspan="6" class="text-center bg-blue-50 text-blue-800 py-2 date-separator">${new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })}</th>`).join('')}
+              </tr>
+              <tr class="bg-slate-50 text-[9px] font-black text-slate-500 uppercase text-center">
+                <th class="sticky-col left-0 bg-slate-50 z-20"></th>
+                <th class="sticky-col left-[125px] bg-slate-50 z-20 date-separator"></th>
+                ${dates.map(() => [1, 2, 3, 4, 5, 6].map(r => `<th class="min-w-[38px] py-1.5 ${r === 6 ? 'date-separator' : ''}">R${r}</th>`).join('')).join('')}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200 bg-white">
+              ${filteredMaster.map(p => `
+                <tr class="hover:bg-blue-50/30">
+                  <td class="sticky-col left-0 bg-white font-black text-slate-900 px-3 py-2">${p.partno}</td>
+                  <td class="sticky-col left-[125px] bg-white text-slate-500 truncate max-w-[160px] px-3 py-2 date-separator">${p.description}</td>
+                  ${dates.map(dt => [1, 2, 3, 4, 5, 6].map(r => {
+                    const tot = STATE.deliveryData
+                      .filter(d => String(d.partid).toLowerCase() === String(p.partno).toLowerCase() && d.date === dt && parseInt(String(d.ritase || '').replace(/\D/g, ''), 10) === r)
+                      .reduce((s, a) => s + (parseFloat(a.qty_received) || 0), 0);
+                    return `<td class="text-center font-black py-2 ${r === 6 ? 'date-separator' : ''} ${tot ? 'text-blue-600' : 'text-slate-200'}">${tot || '-'}</td>`;
+                  }).join('')).join('')}
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function exportMonitoringExcel() {
+      const table = document.getElementById('monitoring-export-table');
+      if (!table) return showToast("Tidak ada tabel untuk diexport", "warning");
+      setLoader(true, "Menyiapkan File Excel...");
+      await LazyLibs.xlsx();
+      const wb = XLSX.utils.table_to_book(table, { raw: true, sheet: "MonitoringRitase" });
+      XLSX.writeFile(wb, `Monitoring_Delivery_${MONTHS[STATE.selectedMonth]}.xlsx`);
+      setLoader(false);
+    }
+
+    async function exportMonitoringPDF() {
+      const table = document.getElementById('monitoring-export-table');
+      if (!table) return showToast("Tidak ada tabel untuk diexport", "warning");
+      setLoader(true, "Menyiapkan Dokumen PDF...");
+      await LazyLibs.pdf();
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF('l', 'mm', 'a4');
+      doc.setFontSize(13);
+      doc.text(`PT. KYORAKU - MONITORING DELIVERY RITASE (${MONTHS[STATE.selectedMonth].toUpperCase()})`, 14, 14);
+      doc.autoTable({
+        html: '#monitoring-export-table',
+        startY: 20,
+        theme: 'grid',
+        styles: { fontSize: 6.5, cellPadding: 1.2 },
+        headStyles: { fillColor: [15, 23, 42] }
+      });
+      doc.save(`Monitoring_Delivery_${MONTHS[STATE.selectedMonth]}.pdf`);
+      setLoader(false);
+    }
+
+    /* --- 10.4 ADMIN TAB: PREPARE PART --- */
+    function renderAdminPreparePart(container) {
+      const rows = (STATE.prepareData || []).map(item => {
+        if (Array.isArray(item)) {
+          return { poNo: item[0], partNo: item[1], delvDate: item[2], remain: item[3], r1: item[4], r2: item[5], r3: item[6], r4: item[7], r5: item[8] };
+        }
+        return {
+          poNo: item.ponomor || item.order_ref || '-',
+          partNo: item.partnumber || item.partid || '-',
+          delvDate: item.delvdate || item.date || '-',
+          remain: item.remainpick || item.remain_pick || 0,
+          r1: item.rit1 || 0, r2: item.rit2 || 0, r3: item.rit3 || 0, r4: item.rit4 || 0, r5: item.rit5 || 0
+        };
+      }).filter(r => r.poNo && r.poNo !== 'PO Nomor');
+
+      rows.sort((a, b) => {
+        const dA = new Date(a.delvDate), dB = new Date(b.delvDate);
+        if (!isNaN(dA) && !isNaN(dB) && dA.getTime() !== dB.getTime()) return dA - dB;
+        return String(a.poNo).localeCompare(String(b.poNo), undefined, { numeric: true });
+      });
+
+      let prevGroup = null;
+      const bodyHtml = rows.map(r => {
+        const grp = `${r.delvDate}_${r.poNo}`;
+        const sep = (prevGroup !== null && prevGroup !== grp)
+          ? `<tr class="bg-slate-100"><td colspan="9" class="py-1 text-center text-[9px] font-black text-slate-400 tracking-widest">--- PEMISAH PO / TANGGAL ---</td></tr>`
+          : '';
+        prevGroup = grp;
+        return sep + `
+          <tr class="hover:bg-slate-50 text-center text-[11px] font-bold text-slate-700">
+            <td class="px-3 py-2 font-mono text-slate-900">${r.poNo}</td>
+            <td class="px-3 py-2 font-black text-blue-600">${r.partNo}</td>
+            <td class="px-3 py-2">${r.delvDate}</td>
+            <td class="px-3 py-2 bg-amber-50 text-amber-800 font-black">${r.remain}</td>
+            <td class="px-3 py-2 ${r.r1 > 0 ? 'bg-emerald-50 text-emerald-700 font-black' : ''}">${r.r1 || '-'}</td>
+            <td class="px-3 py-2 ${r.r2 > 0 ? 'bg-emerald-50 text-emerald-700 font-black' : ''}">${r.r2 || '-'}</td>
+            <td class="px-3 py-2 ${r.r3 > 0 ? 'bg-emerald-50 text-emerald-700 font-black' : ''}">${r.r3 || '-'}</td>
+            <td class="px-3 py-2 ${r.r4 > 0 ? 'bg-emerald-50 text-emerald-700 font-black' : ''}">${r.r4 || '-'}</td>
+            <td class="px-3 py-2 ${r.r5 > 0 ? 'bg-emerald-50 text-emerald-700 font-black' : ''}">${r.r5 || '-'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const printTimestamp = new Date().toLocaleString('id-ID', { dateStyle: 'full', timeStyle: 'short' });
+
+      container.innerHTML = `
+        <div class="space-y-4 print-container animate-view">
+          <div class="print-only text-center pb-4 mb-4 border-b-2 border-slate-900">
+            <h1 class="text-lg font-black uppercase">PT. KYORAKU - DATA LIST PREPARE ITSP</h1>
+            <p class="text-xs text-slate-600 mt-1">Dicetak pada: ${printTimestamp}</p>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 no-print">
+            <div>
+              <h3 class="font-black text-sm text-slate-900 uppercase">Jadwal Loading Preparation</h3>
+              <p class="text-[11px] text-slate-500 font-medium">Terurut FIFO berdasarkan Delivery Date & PO Nomor</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+              <button onclick="window.print()" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-all">
+                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Data
+              </button>
+              <button onclick="triggerGeneratePrepare()" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-all">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Generate Dari PO
+              </button>
+              <button onclick="triggerEmailBackupRit()" class="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center gap-1.5 transition-all">
+                <i data-lucide="mail" class="w-3.5 h-3.5"></i> Email & Backup RIT
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden print-container">
+            <div class="overflow-x-auto custom-scroll">
+              <table class="w-full text-center border-collapse clear-table text-[11px]">
+                <thead class="bg-slate-100 text-[10px] font-black text-slate-700 uppercase">
+                  <tr>
+                    <th class="px-3 py-3">PO Nomor</th>
+                    <th class="px-3 py-3">Part Number</th>
+                    <th class="px-3 py-3">Delv Date</th>
+                    <th class="px-3 py-3 bg-amber-50 text-amber-800">Remain Pick</th>
+                    <th class="px-3 py-3">RIT 1</th>
+                    <th class="px-3 py-3">RIT 2</th>
+                    <th class="px-3 py-3">RIT 3</th>
+                    <th class="px-3 py-3">RIT 4</th>
+                    <th class="px-3 py-3">RIT 5</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  ${bodyHtml || `<tr><td colspan="9" class="py-12 text-slate-400 italic">Belum ada data Prepare Part. Klik "Generate Dari PO".</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function triggerGeneratePrepare() {
+      const ok = await Dialog.confirm("Generate Data Prepare", "Tarik ulang data PO dengan Remain Pick > 0 ke tabel Prepare Part?");
+      if (!ok) return;
+      setLoader(true, "Memproses Generate Data PO...");
+      try {
+        const res = await BackendAPI.call('generatePrepareData');
+        setLoader(false);
+        if (res.status === 'success') {
+          showToast(res.message, "success");
+          applyAdminDataFilter(res.freshData);
+          switchAdminTab('prepare-part');
+        } else {
+          await Dialog.alert("Gagal Generate", res.message);
+        }
+      } catch (err) {
+        setLoader(false);
+        showToast("Terjadi kesalahan saat generate", "error");
+      }
+    }
+
+    async function triggerEmailBackupRit() {
+      const rit = await Dialog.prompt("Rekap & Backup RIT", "Masukkan nomor RIT yang akan direkap (1 - 5):", "1");
+      if (!rit) return;
+      if (isNaN(rit) || rit < 1 || rit > 5) {
+        return Dialog.alert("Input Tidak Valid", "Nomor RIT harus berupa angka antara 1 sampai 5.");
+      }
+      const defaultEmail = STATE.notifSettings?.emailTargets || "delivery@kyoraku.co.id,ppic01@kyoraku.co.id";
+      const email = await Dialog.prompt("Target Penerima Email", `Alamat email tujuan laporan RIT ${rit}:`, defaultEmail);
+      if (!email) return;
+
+      const ok = await Dialog.confirm("Konfirmasi Kirim Rekap", `Arsipkan permanen dan kirim laporan <b>RIT ${rit}</b> ke:<br><b class="text-blue-600">${email}</b>?`);
+      if (!ok) return;
+
+      setLoader(true, "Mengarsipkan & Mengirim Email...");
+      try {
+        const res = await BackendAPI.call('sendReportRitase', { ritase: rit, email, pic: STATE.session.name });
+        setLoader(false);
+        await Dialog.alert(res.status === 'success' ? "Laporan Terkirim" : "Gagal", res.message, res.status === 'success' ? 'success' : 'alert');
+      } catch (err) {
+        setLoader(false);
+        showToast("Gagal mengirim laporan", "error");
+      }
+    }
+
+    /* --- 10.5 ADMIN TAB: UPLOAD DATA INTAC & DATA PO --- */
+    function renderAdminUpload(container, tabId) {
+      const isIntac = tabId === 'data-intac';
+      const headers = isIntac ? INTAC_HEADERS : PO_HEADERS;
+      const rows = (isIntac ? STATE.deliveryData : STATE.poData).slice(0, 100);
+
+      const rowsHtml = rows.map(item => isIntac ? `
+        <tr class="hover:bg-slate-50 text-center text-[10px] whitespace-nowrap">
+          <td class="px-2.5 py-2 font-bold">${item.orderno || '-'}</td>
+          <td class="px-2.5 py-2">${item.date_created || '-'}</td>
+          <td class="px-2.5 py-2 text-left">${item.customer || '-'}</td>
+          <td class="px-2.5 py-2">${item.item_idx || '-'}</td>
+          <td class="px-2.5 py-2 text-left max-w-[140px] truncate">${item.partname || '-'}</td>
+          <td class="px-2.5 py-2 font-black text-slate-900">${item.partid || '-'}</td>
+          <td class="px-2.5 py-2 font-bold">${item.qty_order || 0}</td>
+          <td class="px-2.5 py-2 font-black text-blue-600">${item.qty || 0}</td>
+          <td class="px-2.5 py-2">${item.balance || 0}</td>
+          <td class="px-2.5 py-2">${item.unit || 'PCS'}</td>
+          <td class="px-2.5 py-2">${item.warehouse || '-'}</td>
+          <td class="px-2.5 py-2">${item.do_no || '-'}</td>
+          <td class="px-2.5 py-2">${item.date || '-'}</td>
+          <td class="px-2.5 py-2">${item.order_ref || '-'}</td>
+          <td class="px-2.5 py-2">${item.dn_no || '-'}</td>
+          <td class="px-2.5 py-2">${item.currency || 'IDR'}</td>
+          <td class="px-2.5 py-2">${item.status || '-'}</td>
+          <td class="px-2.5 py-2 font-black text-emerald-700">${item.ritase || '-'}</td>
+        </tr>
+      ` : `
+        <tr class="hover:bg-slate-50 text-center text-[10px] whitespace-nowrap">
+          <td class="px-2.5 py-2 font-bold text-blue-600">${item.orderno || '-'}</td>
+          <td class="px-2.5 py-2">${item.date_created || '-'}</td>
+          <td class="px-2.5 py-2">${item.order_ref || '-'}</td>
+          <td class="px-2.5 py-2">${item.currency || 'IDR'}</td>
+          <td class="px-2.5 py-2">${item.item_idx || '-'}</td>
+          <td class="px-2.5 py-2 text-left max-w-[140px] truncate">${item.partname || '-'}</td>
+          <td class="px-2.5 py-2 font-black text-slate-900">${item.partid || '-'}</td>
+          <td class="px-2.5 py-2">${item.job_no || '-'}</td>
+          <td class="px-2.5 py-2">${item.date || '-'}</td>
+          <td class="px-2.5 py-2">${item.unit || 'PCS'}</td>
+          <td class="px-2.5 py-2 font-black">${item.qty || 0}</td>
+          <td class="px-2.5 py-2">${item.shipped_qty || 0}</td>
+          <td class="px-2.5 py-2 font-bold text-amber-600">${item.remain_pick || 0}</td>
+          <td class="px-2.5 py-2">${item.tol_percent || '0%'}</td>
+          <td class="px-2.5 py-2">${item.pick || '-'}</td>
+          <td class="px-2.5 py-2 font-bold">${item.total_pick || 0}</td>
+        </tr>
+      `).join('');
+
+      container.innerHTML = `
+        <div class="space-y-4 animate-view">
+          <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
+              </div>
+              <div>
+                <h3 class="font-black text-sm text-slate-900 uppercase">Import Excel ${isIntac ? 'Data Intac' : 'Data PO'}</h3>
+                <p class="text-[11px] text-slate-500">Format wajib ${headers.length} kolom sesuai template standar KBI</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 w-full sm:w-auto">
+              <button onclick="downloadExcelTemplate('${tabId}')" class="flex-1 sm:flex-none px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
+                <i data-lucide="download" class="w-4 h-4"></i> Template
+              </button>
+              <button onclick="document.getElementById('excel-file-input').click()" class="flex-1 sm:flex-none px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-black text-[11px] uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-lg shadow-blue-600/20 transition-all">
+                <i data-lucide="upload" class="w-4 h-4"></i> Upload File
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 bg-slate-50/50 flex justify-between items-center">
+              <span class="text-[10px] font-black uppercase tracking-wider text-slate-500">Preview Data Tersimpan (${rows.length} baris ditampilkan)</span>
+            </div>
+            <div class="overflow-x-auto max-h-[60vh] custom-scroll">
+              <table class="w-full clear-table border-collapse text-[10px]">
+                <thead class="bg-slate-100 sticky top-0 z-10 font-black text-slate-700 uppercase whitespace-nowrap">
+                  <tr>${headers.map(h => `<th class="px-3 py-2.5">${h}</th>`).join('')}</tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200 bg-white">
+                  ${rowsHtml || `<tr><td colspan="${headers.length}" class="py-10 text-center text-slate-400 italic">Belum ada data tersimpan.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function downloadExcelTemplate(tabId) {
+      setLoader(true, "Membuat Template Excel...");
+      await LazyLibs.xlsx();
+      const headers = tabId === 'data-intac' ? INTAC_HEADERS : PO_HEADERS;
+      const ws = XLSX.utils.aoa_to_sheet([headers]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Template");
+      XLSX.writeFile(wb, `Template_${tabId}_KBI.xlsx`);
+      setLoader(false);
+    }
+
+    function normalizeExcelDate(val) {
+      if (!val) return "";
+      const s = String(val).trim();
+      if (s.length === 8 && !s.includes('-') && !s.includes('/')) {
+        return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+      }
+      if (!isNaN(val) && parseFloat(val) > 40000) {
+        return new Date((parseFloat(val) - 25569) * 86400 * 1000).toISOString().split('T')[0];
+      }
+      return s;
+    }
+
+    async function handleExcelUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      setLoader(true, "Membaca & Mengunggah Excel...");
+      await LazyLibs.xlsx();
+
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+          const rawRows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
+          const isIntac = STATE.adminTab === 'data-intac';
+
+          const pickCol = (row, names) => {
+            const keys = Object.keys(row);
+            const found = keys.find(k => names.some(n => k.toLowerCase().replace(/[\s\.\%]/g, '') === n.toLowerCase().replace(/[\s\.\%]/g, '')));
+            return found ? row[found] : "";
+          };
+
+          let freshRes;
+          if (isIntac) {
+            const mapped = rawRows.map(r => ({
+              orderno: String(pickCol(r, ['OrderNo'])),
+              date_created: normalizeExcelDate(pickCol(r, ['OrderDate'])),
+              customer: String(pickCol(r, ['Customer'])),
+              item_idx: String(pickCol(r, ['ItemNo'])),
+              partname: String(pickCol(r, ['InventoryName'])),
+              partid: String(pickCol(r, ['PartNo'])),
+              qty_order: parseFloat(pickCol(r, ['Order Qty']) || 0),
+              qty: parseFloat(pickCol(r, ['Received Qty']) || 0),
+              balance: parseFloat(pickCol(r, ['Remain Qty']) || 0),
+              unit: String(pickCol(r, ['Unit']) || 'PCS'),
+              warehouse: String(pickCol(r, ['Warehouse'])),
+              do_no: String(pickCol(r, ['DONo'])),
+              date: normalizeExcelDate(pickCol(r, ['DODate'])),
+              order_ref: String(pickCol(r, ['OrderRef'])),
+              dn_no: String(pickCol(r, ['DN No.'])),
+              currency: String(pickCol(r, ['Currency']) || 'IDR'),
+              status: String(pickCol(r, ['Status'])),
+              ritase: String(pickCol(r, ['Shift']))
+            }));
+            freshRes = await BackendAPI.call('saveIntacData', { rows: mapped });
+          } else {
+            const mapped = rawRows.map(r => ({
+              orderno: String(pickCol(r, ['OrderNo'])),
+              date_created: normalizeExcelDate(pickCol(r, ['OrderDate'])),
+              order_ref: String(pickCol(r, ['Order Ref'])),
+              currency: String(pickCol(r, ['Currency']) || 'IDR'),
+              item_idx: String(pickCol(r, ['ItemNo'])),
+              partname: String(pickCol(r, ['Part Name'])),
+              partid: String(pickCol(r, ['Part No'])),
+              job_no: String(pickCol(r, ['Job No'])),
+              date: normalizeExcelDate(pickCol(r, ['Delivery Date'])),
+              unit: String(pickCol(r, ['Unit']) || 'PCS'),
+              qty: parseFloat(pickCol(r, ['Order Qty']) || 0),
+              shipped_qty: parseFloat(pickCol(r, ['Shipped Qty']) || 0),
+              remain_pick: parseFloat(pickCol(r, ['Remain Pick']) || 0),
+              tol_percent: String(pickCol(r, ['Tol. %', 'Tol']) || '0%'),
+              pick: String(pickCol(r, ['Pick'])),
+              total_pick: parseFloat(pickCol(r, ['Total Pick']) || 0)
+            }));
+            freshRes = await BackendAPI.call('savePOData', { rows: mapped });
+          }
+
+          applyAdminDataFilter(freshRes);
+          setLoader(false);
+          showToast("Upload & Sinkronisasi Berhasil!", "success");
+          switchAdminTab(STATE.adminTab);
+        } catch (err) {
+          setLoader(false);
+          showToast("Format file Excel tidak sesuai", "error");
+        }
+      };
+      reader.readAsArrayBuffer(file);
+      e.target.value = null;
+    }
+
+    /* --- 10.6 ADMIN TAB: MASTER PART --- */
+    function renderAdminMasterPart(container) {
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm animate-view">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-black text-sm text-slate-900 uppercase">Daftar Master Part (${STATE.masterParts.length} Item)</h3>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-2xl custom-scroll">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-100 text-[10px] font-black text-slate-600 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-3">Part ID (Barcode)</th>
+                  <th class="px-4 py-3">Description</th>
+                  <th class="px-4 py-3">Part Number</th>
+                  <th class="px-4 py-3 text-center">Qty / Box</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${STATE.masterParts.map(p => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-3 font-mono font-black text-blue-600">${p.partid}</td>
+                    <td class="px-4 py-3 font-semibold text-slate-600 uppercase">${p.description}</td>
+                    <td class="px-4 py-3 font-black text-slate-900">${p.partno}</td>
+                    <td class="px-4 py-3 text-center font-black">${p.qtyBox || 1}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    /* --- 10.7 ADMIN TAB: RIWAYAT SCAN --- */
+    function renderAdminHistoryScan(container) {
+      container.innerHTML = `
+        <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden animate-view">
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row justify-between items-center gap-3 bg-slate-50/50">
+            <h3 class="font-black text-sm text-slate-900 uppercase flex items-center gap-2">
+              <i data-lucide="history" class="w-4 h-4 text-blue-600"></i> Log Aktivitas Scanner
+            </h3>
+            <div class="relative w-full sm:w-72">
+              <i data-lucide="search" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400"></i>
+              <input type="text" value="${STATE.searchHistory}" oninput="filterAdminHistory(this.value)" placeholder="Cari tanggal, barcode, part, PIC..." class="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold outline-none focus:border-blue-600">
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-[65vh] custom-scroll">
+            <table class="w-full text-xs clear-table border-collapse">
+              <thead class="bg-slate-100 sticky top-0 z-10 text-[10px] font-black text-slate-600 uppercase text-center">
+                <tr>
+                  <th class="p-3">Tanggal</th>
+                  <th class="p-3">Jam</th>
+                  <th class="p-3">Barcode</th>
+                  <th class="p-3">Part Number</th>
+                  <th class="p-3">Qty</th>
+                  <th class="p-3">Operator / PIC</th>
+                  <th class="p-3 text-left">Status</th>
+                </tr>
+              </thead>
+              <tbody id="admin-history-tbody" class="divide-y divide-slate-100 bg-white"></tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      filterAdminHistory(STATE.searchHistory);
+    }
+
+    function filterAdminHistory(val) {
+      STATE.searchHistory = val;
+      const tbody = document.getElementById('admin-history-tbody');
+      if (!tbody) return;
+      const q = val.toLowerCase().trim();
+      const filtered = STATE.historyScan.filter(r =>
+        !q ||
+        String(r.tanggal || '').toLowerCase().includes(q) ||
+        String(r.barcode || '').toLowerCase().includes(q) ||
+        String(r.partno || '').toLowerCase().includes(q) ||
+        String(r.operator || '').toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-slate-400 font-bold text-xs uppercase">Data riwayat scan tidak ditemukan</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => `
+        <tr class="hover:bg-blue-50/30 text-center text-[11px]">
+          <td class="p-2.5 font-semibold">${r.tanggal || '-'}</td>
+          <td class="p-2.5 text-slate-500 font-mono">${r.jam || '-'}</td>
+          <td class="p-2.5 font-mono font-bold text-slate-800">${r.barcode || '-'}</td>
+          <td class="p-2.5 font-black text-blue-600">${r.partno || '-'}</td>
+          <td class="p-2.5 font-black bg-slate-50">${r.qty || 0}</td>
+          <td class="p-2.5 font-bold uppercase text-[10px]">${r.operator || '-'}</td>
+          <td class="p-2.5 text-left font-bold text-emerald-600 text-[10px]">${r.status || '-'}</td>
+        </tr>
+      `).join('');
+    }
+  </script>
+</body>
+</html>

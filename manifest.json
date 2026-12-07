@@ -1,0 +1,19 @@
+{
+  "name": "Scan Delivery ITSP | PT. Kyoraku",
+  "short_name": "Scan ITSP",
+  "description": "Internal System Administrasi Logistic KBI - Live Order Tracking, Barcode Scanner & Armada Milestone",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "192x192 512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
