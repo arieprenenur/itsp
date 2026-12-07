@@ -9,10 +9,12 @@
   <meta name="apple-mobile-web-app-title" content="Scan ITSP">
   <title>Scan Delivery ITSP | PT. Kyoraku</title>
 
-  <link rel="manifest" href="./manifest.json">
-  <link rel="icon" type="image/svg+xml" href="./icon.svg">
-  <link rel="apple-touch-icon" href="./icon.svg">
+  <!-- Dynamic PWA Manifest & Icon Injection -->
+  <link id="pwa-manifest" rel="manifest" href="">
+  <link id="pwa-icon" rel="icon" type="image/svg+xml" href="">
+  <link id="pwa-apple-icon" rel="apple-touch-icon" href="">
 
+  <!-- Core Lightweight UI: Tailwind CSS & Lucide Icons -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -270,10 +272,30 @@
     `;
 
     (function initPWA() {
+      const svgIconUrl = "data:image/svg+xml;utf8," + encodeURIComponent(APP_BADGE_SVG.trim());
+      const iconLink = document.getElementById('pwa-icon');
+      const appleLink = document.getElementById('pwa-apple-icon');
+      if (iconLink) iconLink.href = svgIconUrl;
+      if (appleLink) appleLink.href = svgIconUrl;
+
+      const manifest = {
+        name: "Scan Delivery ITSP | PT. Kyoraku",
+        short_name: "Scan ITSP",
+        description: "Internal System Administrasi Logistic KBI - Live Order Tracking, Armada Map & Barcode Scanner",
+        start_url: "./",
+        display: "standalone",
+        background_color: "#0f172a",
+        theme_color: "#0f172a",
+        icons: [{ src: svgIconUrl, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+      const manifestLink = document.getElementById('pwa-manifest');
+      if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+
       if ('serviceWorker' in navigator && !IS_GAS_IFRAME) {
         navigator.serviceWorker.register('./sw.js').catch(() => {
           const swCode = `
-            const CACHE_NAME = 'scan-itsp-kbi-fallback';
+            const CACHE_NAME = 'scan-itsp-kbi-v4';
             self.addEventListener('install', e => self.skipWaiting());
             self.addEventListener('activate', e => e.waitUntil(clients.claim()));
             self.addEventListener('fetch', e => {
@@ -507,6 +529,16 @@
             } else if (action === 'getRitaseItemsForEdit') {
               const rit = String(payload.ritase);
               const job = MOCK_DB.deliveryJobs.find(j => j.tanggal === todayStr && String(j.ritase) === rit);
+              if (job && job.status !== 'Ready Pickup') {
+                resolve({
+                  status: 'locked',
+                  jobStatus: job.status,
+                  driverName: job.driverName || 'Armada',
+                  plat: job.plat || '-',
+                  message: `RIT ${rit} sudah diambil oleh Driver ${job.driverName || 'Armada'} (${job.plat || '-'}) dengan status "${job.status}". Penambahan atau revisi order terkunci!`
+                });
+                return;
+              }
               if (job && job.items) {
                 resolve({ status: 'success', found: true, items: JSON.parse(JSON.stringify(job.items)), jobStatus: job.status, revCount: job.revCount || 0 });
               } else {
@@ -517,6 +549,15 @@
               const nowTime = new Date().toTimeString().slice(0, 5);
               const jobId = `${todayStr}_RIT${rit}`;
               let existingJob = MOCK_DB.deliveryJobs.find(j => j.jobId === jobId);
+
+              if (existingJob && existingJob.status !== 'Ready Pickup') {
+                resolve({
+                  status: 'error',
+                  message: `DITOLAK: RIT ${rit} sudah diambil Driver ${existingJob.driverName || 'Armada'} (${existingJob.plat || '-'}) dengan status "${existingJob.status}" sehingga tidak dapat ditambah atau direvisi lagi.`
+                });
+                return;
+              }
+
               const isRevise = Boolean(existingJob);
               const totPcs = payload.items.reduce((s, i) => s + i.qty, 0);
               const totBox = payload.items.reduce((s, i) => s + i.boxes, 0);
@@ -541,9 +582,9 @@
 
               const revNum = isRevise ? existingJob.revCount : 0;
               const statusTag = isRevise ? `REVISE / UPDATE (Rev-${revNum})` : 'BARU / READY PICKUP';
-              let waText = `*PT. KYORAKU - PREPARE DELIVERY ITSP*\\nSTATUS: *[${statusTag}]*\\nRITASE: *RIT ${rit}*\\nTanggal: ${todayStr} ${nowTime}\\nPIC: ${payload.pic}\\n\\n*Rincian Part:*\\n`;
+              let waText = `*PT. KYORAKU - PREPARE DELIVERY ITSP*\nSTATUS: *[${statusTag}]*\nRITASE: *RIT ${rit}*\nTanggal: ${todayStr} ${nowTime}\nPIC: ${payload.pic}\n\n*Rincian Part:*\n`;
               payload.items.forEach((it, idx) => {
-                waText += `${idx + 1}. ${it.partNo} : *${it.qty} PCS* (${it.boxes} Box)\\n`;
+                waText += `${idx + 1}. ${it.partNo} : *${it.qty} PCS* (${it.boxes} Box)\n`;
               });
 
               resolve({
@@ -552,7 +593,7 @@
                 waMessage: waText,
                 waTargets: MOCK_DB.settings.waTargets,
                 enableNotif: MOCK_DB.settings.enableNotif,
-                message: `Data RIT ${rit} berhasil disimpan (${statusTag}) tanpa duplikasi baris!\\nNotifikasi Email terkirim & WhatsApp siap dikirim.`
+                message: `Data RIT ${rit} berhasil disimpan (${statusTag}) tanpa duplikasi baris!\nNotifikasi Email terkirim & WhatsApp siap dikirim.`
               });
             } else if (action === 'getDeliveryJobs') {
               resolve(JSON.parse(JSON.stringify(MOCK_DB.deliveryJobs)));
@@ -624,6 +665,7 @@
       cart: [],
       isEditingExistingRit: false,
       editingRevCount: 0,
+      isCurrentRitLocked: false,
 
       // Camera Scanner State
       html5QrScanner: null,
@@ -826,7 +868,6 @@
       modal.classList.add('flex');
       lucide.createIcons();
 
-      // Jika hanya 1 nomor tujuan, otomatis buka WhatsApp di tab/aplikasi baru
       if (numbers.length === 1) {
         window.open(`https://wa.me/${numbers[0]}?text=${encodeURIComponent(cleanText)}`, '_blank');
       }
@@ -1102,7 +1143,7 @@
               </div>
             </div>
 
-            <!-- LIVE FLEET MAP ALA GRABFOOD (MUNCUL OTOMATIS SAAT ADA ARMADA AKTIF) -->
+            <!-- LIVE FLEET MAP ALA GRABFOOD -->
             <div id="public-live-map-card" class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden animate-view">
               <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
                 <div class="flex items-center gap-2.5">
@@ -1567,7 +1608,7 @@
 
     /**
      * ============================================================================
-     * 8. WORKSPACE A: PREPARE (PDA + KAMERA HP + REVISE + DIRECT WA USER)
+     * 8. WORKSPACE A: PREPARE (PDA + KAMERA HP + REVISE + LOCK ON TRANSIT)
      * ============================================================================
      */
     async function renderPrepareWorkspace() {
@@ -1621,6 +1662,10 @@
                   <i data-lucide="edit-3" class="w-4 h-4 text-amber-700 shrink-0"></i>
                   <span>Mode <b>REVISE / TAMBAH ORDER</b> aktif. Data tidak akan double di spreadsheet.</span>
                 </div>
+                <div id="prep-locked-banner" class="hidden p-3 rounded-xl bg-rose-100 border border-rose-300 text-rose-900 text-[11px] font-bold flex items-start gap-2">
+                  <i data-lucide="lock" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
+                  <span id="prep-locked-text">RIT ini sudah diambil Driver dan sedang dalam perjalanan sehingga tidak bisa ditambah / direvisi.</span>
+                </div>
               </div>
 
               <div>
@@ -1631,9 +1676,9 @@
                 <div class="flex items-stretch gap-2">
                   <div class="relative flex-1">
                     <i data-lucide="barcode" class="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400"></i>
-                    <input type="text" id="prep-barcode" autocomplete="off" placeholder="Tembak PDA atau ketik ID..." class="w-full pl-11 pr-3 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl font-mono font-black text-sm sm:text-base text-slate-900 uppercase outline-none focus:border-red-500 focus:bg-white transition-all">
+                    <input type="text" id="prep-barcode" autocomplete="off" placeholder="Tembak PDA atau ketik ID..." class="w-full pl-11 pr-3 py-3.5 bg-slate-50 border-2 border-slate-200 rounded-2xl font-mono font-black text-sm sm:text-base text-slate-900 uppercase outline-none focus:border-red-500 focus:bg-white disabled:opacity-40 transition-all">
                   </div>
-                  <button type="button" onclick="openMobileCameraScanner()" class="px-4 py-3.5 bg-[#FF2A00] hover:bg-red-700 text-white rounded-2xl font-black text-xs uppercase tracking-wider shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-all">
+                  <button type="button" id="btn-open-camera" onclick="openMobileCameraScanner()" class="px-4 py-3.5 bg-[#FF2A00] hover:bg-red-700 disabled:opacity-40 disabled:pointer-events-none text-white rounded-2xl font-black text-xs uppercase tracking-wider shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5 shrink-0 active:scale-95 transition-all">
                     <i data-lucide="camera" class="w-5 h-5"></i>
                     <span>Kamera</span>
                   </button>
@@ -1724,7 +1769,7 @@
       } finally {
         setLoader(false);
         const inp = document.getElementById('prep-barcode');
-        if (inp) inp.focus();
+        if (inp && !STATE.isCurrentRitLocked) inp.focus();
       }
     }
 
@@ -1735,11 +1780,58 @@
       await loadExistingRitData(false);
     }
 
+    function setPrepareRitLockState(locked, lockMessage = '') {
+      STATE.isCurrentRitLocked = locked;
+      const lockedBanner = document.getElementById('prep-locked-banner');
+      const lockedText = document.getElementById('prep-locked-text');
+      const reviseBanner = document.getElementById('prep-revise-banner');
+      const inpBarcode = document.getElementById('prep-barcode');
+      const btnCamera = document.getElementById('btn-open-camera');
+      const inpBox = document.getElementById('prep-box');
+      const btnAdd = document.getElementById('btn-prep-add');
+      const btnSubmit = document.getElementById('btn-prep-submit');
+
+      if (locked) {
+        if (reviseBanner) reviseBanner.classList.add('hidden');
+        if (lockedBanner) lockedBanner.classList.remove('hidden');
+        if (lockedText) lockedText.innerText = lockMessage;
+        if (inpBarcode) { inpBarcode.value = ''; inpBarcode.disabled = true; }
+        if (btnCamera) btnCamera.disabled = true;
+        if (inpBox) { inpBox.value = ''; inpBox.disabled = true; }
+        if (btnAdd) btnAdd.disabled = true;
+        if (btnSubmit) btnSubmit.disabled = true;
+      } else {
+        if (lockedBanner) lockedBanner.classList.add('hidden');
+        if (inpBarcode) inpBarcode.disabled = false;
+        if (btnCamera) btnCamera.disabled = false;
+      }
+    }
+
     async function loadExistingRitData(explicitClick = false) {
       const rit = document.getElementById('prep-ritase')?.value || '1';
       if (explicitClick) setLoader(true, `Memeriksa data RIT ${rit}...`);
       try {
         const res = await BackendAPI.call('getRitaseItemsForEdit', { ritase: rit });
+
+        // Proteksi Lock-on-Transit: jika RIT sudah diambil Driver (status != Ready Pickup)
+        if (res.status === 'locked') {
+          STATE.isEditingExistingRit = false;
+          STATE.editingRevCount = 0;
+          STATE.cart = [];
+          const lockMsg = res.message || `RIT ${rit} sudah diambil Driver (${res.driverName || 'Armada'}) dengan status "${res.jobStatus}" dan tidak dapat ditambah / direvisi.`;
+          setPrepareRitLockState(true, lockMsg);
+          renderPrepareCart();
+          if (explicitClick) {
+            await Dialog.alert(
+              `RIT ${rit} Terkunci (Dalam Perjalanan)`,
+              `Order <b>RIT ${rit}</b> sudah diambil Driver <b>${res.driverName || 'Armada'}</b> (${res.plat || '-'}) dengan status <b>${res.jobStatus}</b>.<br><br>Data tidak dapat ditambahkan atau direvisi lagi. Silakan pilih <b>RIT berikutnya</b> untuk additional order.`
+            );
+          }
+          return;
+        }
+
+        setPrepareRitLockState(false);
+
         if (res.status === 'success' && res.found && res.items && res.items.length > 0) {
           STATE.isEditingExistingRit = true;
           STATE.editingRevCount = res.revCount || 0;
@@ -1787,7 +1879,7 @@
         const boxes = parseFloat(inpBox.value) || 0;
         const total = boxes * STATE.currentQtyBox;
         document.getElementById('prep-total-pcs').innerText = total;
-        document.getElementById('btn-prep-add').disabled = (total <= 0);
+        document.getElementById('btn-prep-add').disabled = (total <= 0 || STATE.isCurrentRitLocked);
       });
 
       inpBox.addEventListener('keydown', async (e) => {
@@ -1799,6 +1891,11 @@
     }
 
     async function validateScannedBarcode() {
+      if (STATE.isCurrentRitLocked) {
+        showToast("RIT ini sedang dalam perjalanan & terkunci!", "error");
+        return;
+      }
+
       const inpBarcode = document.getElementById('prep-barcode');
       const inpBox = document.getElementById('prep-box');
 
@@ -1844,6 +1941,7 @@
     }
 
     async function addPrepareItemToCart() {
+      if (STATE.isCurrentRitLocked) return;
       const barcode = document.getElementById('prep-barcode').value.trim().toLowerCase();
       const boxes = parseFloat(document.getElementById('prep-box').value) || 0;
       const rit = document.getElementById('prep-ritase').value;
@@ -1897,7 +1995,7 @@
       document.getElementById('prep-total-pcs').innerText = '0';
       document.getElementById('btn-prep-add').disabled = true;
       STATE.currentQtyBox = 0;
-      inpBarcode.focus();
+      if (!STATE.isCurrentRitLocked) inpBarcode.focus();
     }
 
     function renderPrepareCart() {
@@ -1907,10 +2005,14 @@
       const btnSubmit = document.getElementById('btn-prep-submit');
 
       countEl.innerText = `${STATE.cart.length} Item`;
-      btnSubmit.disabled = STATE.cart.length === 0;
+      btnSubmit.disabled = (STATE.cart.length === 0 || STATE.isCurrentRitLocked);
 
       if (STATE.cart.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400 italic font-semibold">Belum ada part di list prepare RIT ini.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400 italic font-semibold">${
+          STATE.isCurrentRitLocked
+            ? 'RIT ini sudah diambil Driver & tidak dapat diedit.'
+            : 'Belum ada part di list prepare RIT ini.'
+        }</td></tr>`;
         summaryEl.innerHTML = `0 BOX &bull; <span class="text-blue-600 text-lg">0 PCS</span>`;
         return;
       }
@@ -1946,6 +2048,7 @@
     }
 
     async function removeCartItem(idx) {
+      if (STATE.isCurrentRitLocked) return;
       const ok = await Dialog.confirm("Hapus Item", "Hapus item ini dari List Prepare?");
       if (!ok) return;
       STATE.cart.splice(idx, 1);
@@ -1954,7 +2057,7 @@
     }
 
     async function submitPrepareBatch() {
-      if (STATE.cart.length === 0) return;
+      if (STATE.cart.length === 0 || STATE.isCurrentRitLocked) return;
       const ritase = document.getElementById('prep-ritase').value;
       const totalPcs = STATE.cart.reduce((s, i) => s + i.qty, 0);
       const modeText = STATE.isEditingExistingRit ? "REVISE / UPDATE" : "BARU";
@@ -1973,7 +2076,7 @@
           items: STATE.cart
         });
         setLoader(false);
-        const formattedMsg = String(res.message || '').split('\\n').join('<br>');
+        const formattedMsg = String(res.message || '').split('\n').join('<br>');
 
         if (res.status === 'success') {
           await reloadScannerMaster();
@@ -1986,6 +2089,7 @@
           }
         } else {
           await Dialog.alert("Gagal Diproses", formattedMsg);
+          await loadExistingRitData(false);
         }
       } catch (err) {
         setLoader(false);
@@ -1995,6 +2099,7 @@
 
     /* --- MOBILE CAMERA BARCODE SCANNER --- */
     async function openMobileCameraScanner() {
+      if (STATE.isCurrentRitLocked) return;
       const modal = document.getElementById('camera-scanner-modal');
       const overlay = document.getElementById('camera-status-overlay');
       modal.classList.remove('hidden');
@@ -2145,7 +2250,7 @@
       STATE.driverGpsWatchId = navigator.geolocation.watchPosition(
         (pos) => {
           const now = Date.now();
-          if (now - lastSentMs < 10000) return; // Kirim tiap 10 detik agar hemat baterai & kuota
+          if (now - lastSentMs < 10000) return;
           lastSentMs = now;
           BackendAPI.call('updateJobGpsCoords', {
             jobId,
@@ -2217,7 +2322,6 @@
         const res = await BackendAPI.call('getDeliveryJobs');
         STATE.deliveryJobs = Array.isArray(res) ? res : [];
 
-        // Cek apakah driver ini sedang memiliki job aktif dalam perjalanan -> lanjutkan GPS otomatis
         const myActiveJob = STATE.deliveryJobs.find(j =>
           String(j.tanggal) === todayStr &&
           j.driverName === STATE.session.name &&
@@ -2603,7 +2707,6 @@
       const jobs = STATE.deliveryJobs || [];
       container.innerHTML = `
         <div class="space-y-4 animate-view">
-          <!-- Live Map Panel -->
           <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
               <div class="flex items-center gap-2.5">
@@ -2620,7 +2723,6 @@
             <div id="admin-leaflet-map" class="w-full h-72 z-10"></div>
           </div>
 
-          <!-- Tabel Detail Milestone -->
           <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="overflow-x-auto custom-scroll">
               <table class="w-full text-center text-[11px] clear-table border-collapse">
@@ -3230,6 +3332,7 @@
       e.target.value = null;
     }
 
+    /* --- 10.6 ADMIN TAB: MASTER PART --- */
     function renderAdminMasterPart(container) {
       container.innerHTML = `
         <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm animate-view">
@@ -3262,6 +3365,7 @@
       `;
     }
 
+    /* --- 10.7 ADMIN TAB: RIWAYAT SCAN --- */
     function renderAdminHistoryScan(container) {
       container.innerHTML = `
         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden animate-view">
