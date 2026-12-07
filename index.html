@@ -185,15 +185,12 @@
      * ============================================================================
      * 1. KONFIGURASI HYBRID DEPLOYMENT (VERCEL / GITHUB <-> GAS WEB APP)
      * ============================================================================
-     * Tempelkan URL Web App Google Apps Script Anda di bawah ini setelah Deploy.
-     * Jika dikosongkan (""), aplikasi otomatis berjalan dengan Data Preview.
      */
     const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycby_LbJPzL-oJsBRUSru4A-hqcpIgieh36nqMwsAy7R3KD5IIM5dcRM5p-6pr66GuccfMw/exec";
 
     const IS_GAS_IFRAME = (typeof google !== 'undefined' && google.script && google.script.run);
     const IS_PREVIEW = (!IS_GAS_IFRAME && (!GAS_WEBAPP_URL || GAS_WEBAPP_URL.trim() === ""));
 
-    // SVG App Icon Badge (Mengikuti desain truk biru + KBI merah + laser barcode)
     const APP_BADGE_SVG = `
       <svg viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
         <rect width="512" height="512" rx="112" fill="#0f172a"/>
@@ -230,7 +227,6 @@
       </svg>
     `;
 
-    // SVG Vector Akurat Logo KBI (Hexagonal Geometric Red #FF2A00)
     const KBI_LOGO_SVG = `
       <svg viewBox="0 0 120 100" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
         <path d="M5 26L33 15V85L5 74L14 50L5 26Z" fill="#FF2A00"/>
@@ -240,7 +236,6 @@
       </svg>
     `;
 
-    // Registrasi Service Worker PWA (mendukung sw.js statis di Vercel/GitHub maupun Blob fallback)
     (function initPWA() {
       if ('serviceWorker' in navigator && !IS_GAS_IFRAME) {
         navigator.serviceWorker.register('./sw.js').catch(() => {
@@ -289,11 +284,6 @@
       }
     }
 
-    /**
-     * ============================================================================
-     * 2. LAZY LOADER UNTUK LIBRARY EKSTERNAL
-     * ============================================================================
-     */
     const loadedScripts = {};
     function loadScript(src) {
       if (loadedScripts[src]) return loadedScripts[src];
@@ -317,11 +307,6 @@
       html5QrCode: () => loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js')
     };
 
-    /**
-     * ============================================================================
-     * 3. MILESTONE DEFINITIONS & MOCK DATA / API ADAPTER
-     * ============================================================================
-     */
     const DELIVERY_MILESTONES = [
       { key: 'Ready Pickup', label: 'Ready Pickup', short: 'Ready', desc: 'Selesai di-prepare & siap diambil driver', icon: 'package-check', color: 'amber' },
       { key: 'Berangkat KBI', label: 'Proses Delivery (Berangkat KBI)', short: 'Berangkat KBI', desc: 'Driver berangkat dari PT. Kyoraku menuju ITSP', icon: 'truck', color: 'blue' },
@@ -416,65 +401,19 @@
             "OUT di ITSP": "",
             "Tiba di KBI": ""
           }
-        },
-        {
-          jobId: `${yesterdayStr}_RIT1`,
-          tanggal: yesterdayStr,
-          ritase: "1",
-          totalPart: 2,
-          totalPcs: 140,
-          totalBox: 14,
-          picPrepare: "Budi Santoso (OPR-01)",
-          status: "Tiba di KBI",
-          driverName: "Hendra Gunawan",
-          plat: "T 8842 DB",
-          revCount: 0,
-          items: [
-            { barcode: "501261", partNo: "27838B080P", description: "DUCT AIR INTAKE FRONT", qtyBox: 10, boxes: 10, qty: 100 },
-            { barcode: "501263", partNo: "6400F891ZZ", description: "SPOILER REAR BUMPER", qtyBox: 8, boxes: 5, qty: 40 }
-          ],
-          timestamps: {
-            "Ready Pickup": "07:20",
-            "Berangkat KBI": "07:50",
-            "IN di ITSP": "08:30",
-            "Proses di ITSP": "08:45",
-            "OUT di ITSP": "09:25",
-            "Tiba di KBI": "10:10"
-          }
         }
       ],
       allData: {
-        masterParts: [
-          { partid: "501261", description: "DUCT AIR INTAKE FRONT", partno: "27838B080P", qtyBox: 10 },
-          { partid: "501262", description: "COVER ENGINE UNDER RH", partno: "7830A412XA", qtyBox: 5 },
-          { partid: "501263", description: "SPOILER REAR BUMPER", partno: "6400F891ZZ", qtyBox: 8 },
-          { partid: "501264", description: "TANK RESERVOIR RADIATOR", partno: "5370B112AA", qtyBox: 12 }
-        ],
-        deliveryData: [
-          { orderno: "SO-2601", date_created: todayStr, customer: "PT. Kyoraku Indonesia", item_idx: "1", partname: "DUCT AIR INTAKE FRONT", partid: "27838B080P", qty_order: 200, qty: 80, qty_received: 80, balance: 120, unit: "PCS", warehouse: "WH-FG", do_no: "DO-881", date: todayStr, order_ref: "PO-KBI-001", dn_no: "DN-101", currency: "IDR", status: "Delivered", ritase: "1" },
-          { orderno: "SO-2602", date_created: todayStr, customer: "PT. Kyoraku Indonesia", item_idx: "2", partname: "COVER ENGINE UNDER RH", partid: "7830A412XA", qty_order: 100, qty: 55, qty_received: 55, balance: 45, unit: "PCS", warehouse: "WH-FG", do_no: "DO-882", date: todayStr, order_ref: "PO-KBI-001", dn_no: "DN-102", currency: "IDR", status: "Delivered", ritase: "2" }
-        ],
-        poData: [
-          { orderno: "PO-2601", date_created: todayStr, order_ref: "PO-KBI-001", currency: "IDR", item_idx: "1", partname: "DUCT AIR INTAKE FRONT", partid: "27838B080P", job_no: "JB-01", date: todayStr, unit: "PCS", qty: 200, shipped_qty: 80, remain_pick: 120, tol_percent: "0%", pick: "TRUE", total_pick: 80 },
-          { orderno: "PO-2602", date_created: todayStr, order_ref: "PO-KBI-001", currency: "IDR", item_idx: "2", partname: "COVER ENGINE UNDER RH", partid: "7830A412XA", job_no: "JB-02", date: todayStr, unit: "PCS", qty: 100, shipped_qty: 55, remain_pick: 45, tol_percent: "0%", pick: "TRUE", total_pick: 55 },
-          { orderno: "PO-2603", date_created: todayStr, order_ref: "PO-KBI-002", currency: "IDR", item_idx: "3", partname: "SPOILER REAR BUMPER", partid: "6400F891ZZ", job_no: "JB-03", date: todayStr, unit: "PCS", qty: 64, shipped_qty: 0, remain_pick: 64, tol_percent: "0%", pick: "TRUE", total_pick: 0 }
-        ],
-        prepareData: [
-          ["PO-KBI-001", "27838B080P", todayStr, 120, 80, 0, 0, 0, 0],
-          ["PO-KBI-001", "7830A412XA", todayStr, 45, 25, 30, 0, 0, 0],
-          ["PO-KBI-002", "6400F891ZZ", todayStr, 64, 0, 0, 0, 0, 0]
-        ],
-        historyScan: [
-          { tanggal: todayStr, jam: "07:35:22", barcode: "501261", partno: "27838B080P", qty: 80, operator: "Budi Santoso", status: "BARU - Prepare (RIT 1)" },
-          { tanggal: todayStr, jam: "07:48:10", barcode: "501262", partno: "7830A412XA", qty: 25, operator: "Budi Santoso", status: "REVISE - Prepare (RIT 1)" },
-          { tanggal: todayStr, jam: "10:15:05", barcode: "501262", partno: "7830A412XA", qty: 30, operator: "Andi Wijaya", status: "BARU - Prepare (RIT 2)" }
-        ]
+        masterParts: [],
+        deliveryData: [],
+        poData: [],
+        prepareData: [],
+        historyScan: []
       }
     };
 
     const BackendAPI = {
       async call(action, payload = {}) {
-        // 1. Jika di-embed langsung di GAS HTMLService
         if (IS_GAS_IFRAME) {
           return new Promise((resolve, reject) => {
             google.script.run
@@ -484,7 +423,6 @@
           });
         }
 
-        // 2. Jika di-hosting di GitHub / Vercel dan URL GAS sudah diisi
         if (!IS_PREVIEW) {
           const response = await fetch(GAS_WEBAPP_URL, {
             method: 'POST',
@@ -495,7 +433,6 @@
           return await response.json();
         }
 
-        // 3. Mode Preview (Simulasi Lengkap Tanpa Server)
         return new Promise((resolve) => {
           setTimeout(() => {
             if (action === 'getLoginInitData') {
@@ -510,7 +447,7 @@
               if (String(userId).toLowerCase() === 'admin' && String(password) === '123456') {
                 resolve({ status: 'success', nama: 'Admin Logistik KBI', role: 'Admin' });
               } else {
-                resolve({ status: 'error', message: 'User ID atau Password salah! (Demo: admin / 123456)' });
+                resolve({ status: 'error', message: 'User ID atau Password salah!' });
               }
             } else if (action === 'getMasterMapForScanner') {
               resolve(JSON.parse(JSON.stringify(MOCK_DB.masterMap)));
@@ -528,30 +465,6 @@
               const jobId = `${todayStr}_RIT${rit}`;
               let existingJob = MOCK_DB.deliveryJobs.find(j => j.jobId === jobId);
               const isRevise = Boolean(existingJob);
-
-              payload.items.forEach(it => {
-                const m = MOCK_DB.masterMap[it.barcode];
-                if (m) {
-                  let oldQty = 0;
-                  if (existingJob) {
-                    const oldIt = existingJob.items.find(x => x.barcode === it.barcode);
-                    if (oldIt) oldQty = oldIt.qty;
-                  }
-                  const diff = it.qty - oldQty;
-                  m.totalRemain = Math.max(0, m.totalRemain - diff);
-                  if (!m.filledRits.includes(parseInt(rit))) m.filledRits.push(parseInt(rit));
-                }
-                MOCK_DB.allData.historyScan.unshift({
-                  tanggal: todayStr,
-                  jam: new Date().toTimeString().split(' ')[0],
-                  barcode: it.barcode,
-                  partno: it.partNo,
-                  qty: it.qty,
-                  operator: payload.pic,
-                  status: `${isRevise ? 'REVISE' : 'BARU'} - Prepare (RIT ${rit})`
-                });
-              });
-
               const totPcs = payload.items.reduce((s, i) => s + i.qty, 0);
               const totBox = payload.items.reduce((s, i) => s + i.boxes, 0);
 
@@ -565,35 +478,17 @@
                 existingJob.timestamps["Ready Pickup"] = nowTime + " (Rev)";
               } else {
                 MOCK_DB.deliveryJobs.unshift({
-                  jobId,
-                  tanggal: todayStr,
-                  ritase: rit,
-                  totalPart: payload.items.length,
-                  totalPcs: totPcs,
-                  totalBox: totBox,
-                  picPrepare: payload.pic,
-                  status: "Ready Pickup",
-                  driverName: "",
-                  plat: "",
-                  revCount: 0,
-                  items: JSON.parse(JSON.stringify(payload.items)),
-                  timestamps: {
-                    "Ready Pickup": nowTime,
-                    "Berangkat KBI": "",
-                    "IN di ITSP": "",
-                    "Proses di ITSP": "",
-                    "OUT di ITSP": "",
-                    "Tiba di KBI": ""
-                  }
+                  jobId, tanggal: todayStr, ritase: rit, totalPart: payload.items.length,
+                  totalPcs: totPcs, totalBox: totBox, picPrepare: payload.pic, status: "Ready Pickup",
+                  driverName: "", plat: "", revCount: 0, items: JSON.parse(JSON.stringify(payload.items)),
+                  timestamps: { "Ready Pickup": nowTime, "Berangkat KBI": "", "IN di ITSP": "", "Proses di ITSP": "", "OUT di ITSP": "", "Tiba di KBI": "" }
                 });
               }
-
               const labelStatus = isRevise ? `REVISE / UPDATE (Rev-${existingJob.revCount})` : 'BARU / READY PICKUP';
               resolve({
                 status: 'success',
                 isRevise,
-                message: `Data RIT ${rit} berhasil disimpan (${labelStatus}) tanpa duplikasi baris!
-Notifikasi WA & Email terkirim ke penerima terdaftar.`
+                message: `Data RIT ${rit} berhasil disimpan (${labelStatus}) tanpa duplikasi baris!\nNotifikasi WA & Email terkirim ke penerima terdaftar.`
               });
             } else if (action === 'getDeliveryJobs') {
               resolve(JSON.parse(JSON.stringify(MOCK_DB.deliveryJobs)));
@@ -618,12 +513,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
                 deliveryJobs: JSON.parse(JSON.stringify(MOCK_DB.deliveryJobs)),
                 settings: JSON.parse(JSON.stringify(MOCK_DB.settings))
               });
-            } else if (action === 'generatePrepareData') {
-              resolve({ status: 'success', message: 'Berhasil Generate Data PO ke Prepare Part!', freshData: JSON.parse(JSON.stringify(MOCK_DB.allData)) });
-            } else if (action === 'sendReportRitase') {
-              resolve({ status: 'success', message: `Rekap RIT ${payload.ritase} berhasil diarsipkan & dikirim ke ${payload.email}` });
-            } else if (action === 'saveIntacData' || action === 'savePOData') {
-              resolve(JSON.parse(JSON.stringify(MOCK_DB.allData)));
             } else {
               resolve({ status: 'success' });
             }
@@ -632,39 +521,24 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       }
     };
 
-    /**
-     * ============================================================================
-     * 4. GLOBAL STATE & VIEW ROUTING (DEFAULT: PUBLIC LIVE DASHBOARD TODAY)
-     * ============================================================================
-     */
     const STATE = {
-      session: null,       // { role: 'prepare'|'driver'|'admin', name: '', plat: '', userId: '' }
-      activeView: 'public', // 'public' (default pertama dibuka) atau 'workspace'
+      session: null,
+      activeView: 'public',
       loginTab: 'prepare',
       driversList: [],
-
-      // Public Dashboard Filter State
-      publicFilterMode: 'today', // 'today' | 'date' | 'all'
+      publicFilterMode: 'today',
       publicSelectedDate: todayStr,
       publicRefreshTimer: null,
-
-      // Prepare State
       masterMap: {},
       currentQtyBox: 0,
       cart: [],
       isEditingExistingRit: false,
       editingRevCount: 0,
-
-      // Camera Scanner State
       html5QrScanner: null,
       isCameraRunning: false,
       torchOn: false,
       audioCtx: null,
-
-      // Driver State
       deliveryJobs: [],
-
-      // Admin State
       adminTab: 'live-tracker',
       sidebarOpen: localStorage.getItem('itsp_kbi_sidebar') !== null
         ? localStorage.getItem('itsp_kbi_sidebar') === 'true'
@@ -685,11 +559,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
     const PO_HEADERS = ["OrderNo", "OrderDate", "Order Ref", "Currency", "ItemNo", "Part Name", "Part No", "Job No", "Delivery Date", "Unit", "Order Qty", "Shipped Qty", "Remain Pick", "Tol. %", "Pick", "Total Pick"];
     const INTAC_HEADERS = ["OrderNo", "OrderDate", "Customer", "ItemNo", "InventoryName", "PartNo", "Order Qty", "Received Qty", "Remain Qty", "Unit", "Warehouse", "DONo", "DODate", "OrderRef", "DN No.", "Currency", "Status", "Shift"];
 
-    /**
-     * ============================================================================
-     * 5. CUSTOM UI UTILITIES (DIALOG, TOAST, LOADER, FOOTER)
-     * ============================================================================
-     */
     function setLoader(show, text = "Memproses Data...") {
       const el = document.getElementById('global-loader');
       document.getElementById('global-loader-text').innerText = text;
@@ -814,11 +683,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       `;
     }
 
-    /**
-     * ============================================================================
-     * 6. BOOTSTRAP & PUBLIC LIVE ORDER & DELIVERY DASHBOARD (DEFAULT TODAY)
-     * ============================================================================
-     */
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('login-modal-logo').innerHTML = APP_BADGE_SVG;
       const saved = localStorage.getItem('itsp_kbi_session');
@@ -829,7 +693,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
           localStorage.removeItem('itsp_kbi_session');
         }
       }
-      // Halaman pertama selalu membuka Public Live Dashboard (Default Today)
       openPublicDashboard();
       fetchLoginMetadata();
     });
@@ -862,7 +725,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
 
       root.innerHTML = `
         <div class="min-h-screen flex flex-col bg-slate-50">
-          <!-- Top Executive Navigation Bar -->
           <header class="bg-[#0f172a] text-white border-b border-slate-800 sticky top-0 z-30 shadow-lg">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
@@ -905,9 +767,7 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
             </div>
           </header>
 
-          <!-- Main Public Dashboard Content -->
           <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
-            <!-- Filter Bar: Default Today, Date Picker, Semua Tanggal -->
             <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3 animate-view">
               <div>
                 <div class="flex items-center gap-2">
@@ -930,7 +790,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
               </div>
             </div>
 
-            <!-- 4 KPI Cards Harian -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-view">
               <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex items-center gap-3.5">
                 <div class="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0">
@@ -973,7 +832,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
               </div>
             </div>
 
-            <!-- Real-Time Milestone Cards Grid -->
             <div id="pub-jobs-container" class="space-y-4"></div>
           </main>
 
@@ -985,7 +843,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       lucide.createIcons();
       await refreshPublicDashboardData(false);
 
-      // Auto-polling setiap 15 detik agar status order & driver selalu live
       STATE.publicRefreshTimer = setInterval(() => {
         if (STATE.activeView === 'public') refreshPublicDashboardData(false);
       }, 15000);
@@ -1038,7 +895,8 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
     async function refreshPublicDashboardData(showFeedback = false) {
       if (showFeedback) setLoader(true, "Memperbarui Status Live...");
       try {
-        STATE.deliveryJobs = await BackendAPI.call('getDeliveryJobs');
+        const res = await BackendAPI.call('getDeliveryJobs');
+        STATE.deliveryJobs = Array.isArray(res) ? res : [];
         const syncEl = document.getElementById('pub-last-sync');
         if (syncEl) {
           syncEl.innerText = `Update: ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
@@ -1047,6 +905,7 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
         if (showFeedback) showToast("Dashboard diperbarui", "success");
       } catch (err) {
         if (showFeedback) showToast("Gagal memuat data terbaru", "error");
+        renderPublicJobsCards();
       } finally {
         if (showFeedback) setLoader(false);
       }
@@ -1063,7 +922,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
         filtered = filtered.filter(j => String(j.tanggal) === STATE.publicSelectedDate);
       }
 
-      // Hitung KPI sesuai filter aktif
       const totRit = filtered.length;
       const totReady = filtered.filter(j => j.status === 'Ready Pickup').length;
       const totDone = filtered.filter(j => j.status === 'Tiba di KBI').length;
@@ -1123,7 +981,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
 
         return `
           <div class="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-sm space-y-4 animate-view">
-            <!-- Header Kartu RIT -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-slate-100">
               <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-2xl bg-slate-900 text-white flex flex-col items-center justify-center shrink-0">
@@ -1155,7 +1012,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
               </div>
             </div>
 
-            <!-- 6-Step Real-Time Milestone Stepper (GrabFood Style) -->
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
               ${DELIVERY_MILESTONES.map((m, idx) => {
                 const done = idx <= curIdx;
@@ -1179,7 +1035,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
               }).join('')}
             </div>
 
-            <!-- Rincian Part Collapsible -->
             ${itemsList ? `
               <details class="group pt-1">
                 <summary class="text-[11px] font-black text-slate-500 hover:text-slate-900 cursor-pointer select-none flex items-center gap-1.5">
@@ -1196,11 +1051,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       lucide.createIcons();
     }
 
-    /**
-     * ============================================================================
-     * 7. MODAL LOGIN AKSES & NAVIGASI KE WORKSPACE
-     * ============================================================================
-     */
     function openLoginModal(defaultTab = null) {
       if (defaultTab) STATE.loginTab = defaultTab;
       const modal = document.getElementById('login-modal');
@@ -1398,16 +1248,10 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       if (STATE.session.role === 'admin') return renderAdminWorkspace();
     }
 
-    /**
-     * ============================================================================
-     * 8. WORKSPACE A: PREPARE (PDA + KAMERA HP + REVISE ANTI-DOUBLE)
-     * ============================================================================
-     */
     async function renderPrepareWorkspace() {
       const root = document.getElementById('app-root');
       root.innerHTML = `
         <div class="min-h-screen flex flex-col bg-slate-50">
-          <!-- Compact Mobile-First Header dengan Tombol Kembali ke Public Dashboard -->
           <header class="bg-[#0f172a] text-white h-16 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shadow-md">
             <div class="flex items-center gap-2.5 min-w-0">
               <button onclick="backToPublicDashboard()" title="Kembali ke Public Dashboard" class="p-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white transition-all shrink-0 flex items-center gap-1.5">
@@ -1433,10 +1277,8 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
             </div>
           </header>
 
-          <!-- Main Scanner Body -->
           <main class="flex-1 w-full max-w-lg mx-auto p-4 space-y-4">
             <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-4 animate-view">
-              <!-- Step 1: Target Ritase + Muat Data Existing (Revise) -->
               <div class="bg-blue-50/70 p-3.5 rounded-2xl border border-blue-100 space-y-2.5">
                 <div class="flex items-center justify-between">
                   <label class="text-[10px] font-black text-blue-700 uppercase tracking-wider flex items-center gap-1.5">
@@ -1459,7 +1301,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
                 </div>
               </div>
 
-              <!-- Step 2: Barcode Input (PDA + Kamera HP) -->
               <div>
                 <div class="flex items-center justify-between mb-1.5">
                   <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider">2. Scan Barcode (PDA / Kamera HP)</label>
@@ -1476,7 +1317,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
                   </button>
                 </div>
 
-                <!-- Info Part Dikenali -->
                 <div id="prep-part-card" class="hidden mt-3 p-3.5 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-1.5">
                   <div class="flex items-center justify-between">
                     <span class="text-[10px] font-black text-emerald-700 uppercase flex items-center gap-1">
@@ -1492,7 +1332,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
                 </div>
               </div>
 
-              <!-- Step 3: Jumlah Box & Total PCS -->
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="text-[10px] font-black text-slate-400 uppercase tracking-wider block mb-1.5">3. Jumlah Box</label>
@@ -1512,7 +1351,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
               </button>
             </div>
 
-            <!-- Card Keranjang List Prepare -->
             <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 overflow-hidden animate-view">
               <div class="p-4 border-b border-slate-100 flex items-center justify-between">
                 <h3 class="font-black text-xs text-slate-800 uppercase tracking-wider flex items-center gap-2">
@@ -1541,7 +1379,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
               </div>
             </div>
 
-            <!-- Submit Batch Button -->
             <button id="btn-prep-submit" onclick="submitPrepareBatch()" disabled class="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-40 disabled:pointer-events-none active:scale-95">
               <i data-lucide="send" class="w-4 h-4"></i> <span id="btn-prep-submit-text">Simpan & Kirim Notif WA/Email</span>
             </button>
@@ -1661,7 +1498,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
         return;
       }
 
-      // Cek apakah barcode sudah ada di cart saat ini (untuk mode revise / penambahan box)
       const existingInCart = STATE.cart.find(c => c.barcode === key);
       const effectiveRemain = (part.totalRemain || 0) + (existingInCart && existingInCart.isExisting ? existingInCart.qty : 0);
 
@@ -1815,14 +1651,13 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
           items: STATE.cart
         });
         setLoader(false);
+        const formattedMsg = String(res.message || '').split('\n').join('<br>');
         if (res.status === 'success') {
-          await Dialog.alert("Prepare Tersimpan", res.message.replace(/
-/g, '<br>'), 'success');
+          await Dialog.alert("Prepare Tersimpan", formattedMsg, 'success');
           await reloadScannerMaster();
           await loadExistingRitData(false);
         } else {
-          await Dialog.alert("Gagal Diproses", res.message.replace(/
-/g, '<br>'));
+          await Dialog.alert("Gagal Diproses", formattedMsg);
         }
       } catch (err) {
         setLoader(false);
@@ -1830,7 +1665,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       }
     }
 
-    /* --- MOBILE CAMERA BARCODE SCANNER --- */
     async function openMobileCameraScanner() {
       const modal = document.getElementById('camera-scanner-modal');
       const overlay = document.getElementById('camera-status-overlay');
@@ -1953,16 +1787,10 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       STATE.torchOn = false;
     }
 
-    /**
-     * ============================================================================
-     * 9. WORKSPACE B: DRIVER (GRABFOOD-STYLE ORDER LIFECYCLE & MILESTONE)
-     * ============================================================================
-     */
     async function renderDriverWorkspace() {
       const root = document.getElementById('app-root');
       root.innerHTML = `
         <div class="min-h-screen bg-[#0f172a] text-slate-100 flex flex-col justify-between">
-          <!-- Header Driver -->
           <header class="bg-slate-950/70 border-b border-slate-800 h-16 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
             <div class="flex items-center gap-2.5 min-w-0">
               <button onclick="backToPublicDashboard()" title="Kembali ke Public Dashboard" class="p-2 rounded-xl bg-slate-800 hover:bg-blue-600 text-slate-200 hover:text-white transition-all shrink-0 flex items-center gap-1.5">
@@ -1985,7 +1813,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
             </div>
           </header>
 
-          <!-- Main Driver Job List -->
           <main class="flex-1 w-full max-w-xl mx-auto p-4 space-y-4">
             <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 flex items-center justify-between">
               <div>
@@ -2008,7 +1835,8 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
     async function refreshDriverJobs() {
       setLoader(true, "Memuat Daftar Job Delivery...");
       try {
-        STATE.deliveryJobs = await BackendAPI.call('getDeliveryJobs');
+        const res = await BackendAPI.call('getDeliveryJobs');
+        STATE.deliveryJobs = Array.isArray(res) ? res : [];
         renderDriverJobCards();
       } catch (err) {
         showToast("Gagal memuat daftar job", "error");
@@ -2047,7 +1875,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
 
         return `
           <div class="bg-slate-900 border ${isClosed ? 'border-emerald-500/30' : isReady ? 'border-amber-500/40' : 'border-blue-500/40'} rounded-[2rem] p-5 shadow-xl space-y-4 animate-view">
-            <!-- Top Row -->
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-3">
                 <div class="w-12 h-12 rounded-2xl bg-[#FF2A00] text-white flex flex-col items-center justify-center font-black">
@@ -2064,7 +1891,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
               }">${job.status}</span>
             </div>
 
-            <!-- Milestone Vertical Timeline -->
             <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
               ${DELIVERY_MILESTONES.map((m, idx) => {
                 const done = idx <= curIdx;
@@ -2084,7 +1910,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
               }).join('')}
             </div>
 
-            <!-- Action Button Next Step -->
             ${isClosed ? `
               <div class="py-3.5 px-4 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-center text-xs font-black uppercase tracking-wider">
                 Delivery Selesai &bull; Driver: ${job.driverName} (${job.plat})
@@ -2134,11 +1959,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       }
     }
 
-    /**
-     * ============================================================================
-     * 10. WORKSPACE C: ADMIN (LIVE TRACKER, SETTINGS WA/EMAIL, MONITORING, DLL)
-     * ============================================================================
-     */
     async function renderAdminWorkspace() {
       const root = document.getElementById('app-root');
       const isDesktop = window.innerWidth >= 1024;
@@ -2146,17 +1966,14 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
 
       root.innerHTML = `
         <div id="admin-shell" class="flex h-screen overflow-hidden bg-slate-50">
-          <!-- Mobile Backdrop -->
           <div id="mobile-sidebar-backdrop" onclick="toggleAdminSidebar(false)" class="fixed inset-0 bg-slate-950/60 backdrop-blur-[1px] z-30 lg:hidden ${(!isDesktop && isOpen) ? '' : 'hidden'}"></div>
 
-          <!-- Sidebar Navigation -->
           <aside id="admin-sidebar" class="fixed lg:static inset-y-0 left-0 z-40 bg-[#0f172a] text-white flex flex-col transition-all duration-300 ease-in-out overflow-hidden shrink-0 ${
             isOpen
               ? 'w-64 translate-x-0 border-r border-slate-800/80'
               : 'w-64 -translate-x-full lg:translate-x-0 lg:w-0 lg:border-0'
           }">
             <div class="w-64 flex flex-col h-full">
-              <!-- Brand Header -->
               <div class="h-16 px-5 flex items-center justify-between border-b border-slate-800/80 shrink-0">
                 <div class="flex items-center gap-3">
                   <div class="w-9 h-8 bg-white rounded-xl p-1.5 flex items-center justify-center shrink-0">${KBI_LOGO_SVG}</div>
@@ -2170,7 +1987,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
                 </button>
               </div>
 
-              <!-- Menu List -->
               <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto no-scrollbar">
                 <p class="px-3 text-[9px] font-black uppercase tracking-widest text-slate-500 mb-2">Live & Monitoring</p>
                 <button onclick="switchAdminTab('live-tracker')" id="nav-live-tracker" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
@@ -2203,7 +2019,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
                 </button>
               </nav>
 
-              <!-- User & Public Dashboard Footer -->
               <div class="p-3 border-t border-slate-800/80 space-y-2 shrink-0">
                 <button onclick="backToPublicDashboard()" class="w-full py-2.5 px-3 rounded-xl bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white text-[10px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
                   <i data-lucide="layout-grid" class="w-3.5 h-3.5"></i> Public Live Dashboard
@@ -2227,7 +2042,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
             </div>
           </aside>
 
-          <!-- Right Content Area -->
           <div id="admin-main" class="flex-1 flex flex-col h-screen overflow-hidden min-w-0">
             <header class="bg-white border-b border-slate-200 h-16 px-4 sm:px-6 flex items-center justify-between shrink-0 no-print">
               <div class="flex items-center gap-3 min-w-0">
@@ -2365,7 +2179,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       lucide.createIcons();
     }
 
-    /* --- 10.1 ADMIN TAB: LIVE DELIVERY TRACKER --- */
     function renderAdminLiveTracker(container) {
       const jobs = STATE.deliveryJobs || [];
       container.innerHTML = `
@@ -2423,7 +2236,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       `;
     }
 
-    /* --- 10.2 ADMIN TAB: PENGATURAN WA & EMAIL --- */
     function renderAdminNotifSettings(container) {
       const s = STATE.notifSettings || { waTargets: '', emailTargets: '', waToken: '', enableNotif: true };
       container.innerHTML = `
@@ -2490,7 +2302,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       }
     }
 
-    /* --- 10.3 ADMIN TAB: MONITORING RITASE --- */
     async function renderAdminMonitoring(container) {
       const monthOpts = MONTHS.map((m, i) => `<option value="${i}" ${STATE.selectedMonth === i ? 'selected' : ''}>${m}</option>`).join('');
       container.innerHTML = `
@@ -2662,7 +2473,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       setLoader(false);
     }
 
-    /* --- 10.4 ADMIN TAB: PREPARE PART --- */
     function renderAdminPreparePart(container) {
       const rows = (STATE.prepareData || []).map(item => {
         if (Array.isArray(item)) {
@@ -2802,7 +2612,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       }
     }
 
-    /* --- 10.5 ADMIN TAB: UPLOAD DATA INTAC & DATA PO --- */
     function renderAdminUpload(container, tabId) {
       const isIntac = tabId === 'data-intac';
       const headers = isIntac ? INTAC_HEADERS : PO_HEADERS;
@@ -2991,7 +2800,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       e.target.value = null;
     }
 
-    /* --- 10.6 ADMIN TAB: MASTER PART --- */
     function renderAdminMasterPart(container) {
       container.innerHTML = `
         <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm animate-view">
@@ -3024,7 +2832,6 @@ Notifikasi WA & Email terkirim ke penerima terdaftar.`
       `;
     }
 
-    /* --- 10.7 ADMIN TAB: RIWAYAT SCAN --- */
     function renderAdminHistoryScan(container) {
       container.innerHTML = `
         <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden animate-view">
