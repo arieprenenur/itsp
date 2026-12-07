@@ -9,12 +9,10 @@
   <meta name="apple-mobile-web-app-title" content="Scan ITSP">
   <title>Scan Delivery ITSP | PT. Kyoraku</title>
 
-  <!-- PWA Manifest & Icons (GitHub / Vercel Ready) -->
   <link rel="manifest" href="./manifest.json">
   <link rel="icon" type="image/svg+xml" href="./icon.svg">
   <link rel="apple-touch-icon" href="./icon.svg">
 
-  <!-- Core Lightweight UI: Tailwind CSS & Lucide Icons -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -49,6 +47,12 @@
       animation: scanLaser 2s ease-in-out infinite;
       pointer-events: none;
       z-index: 20;
+    }
+
+    /* Custom Truck Marker on Leaflet Map */
+    .truck-map-marker {
+      background: transparent !important;
+      border: none !important;
     }
 
     .sticky-col { position: sticky; z-index: 10; }
@@ -100,6 +104,39 @@
     </div>
   </div>
 
+  <!-- MODAL DIRECT WHATSAPP SENDER (TANPA PIHAK KETIGA) -->
+  <div id="wa-direct-modal" class="fixed inset-0 z-[9995] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl p-6 w-full max-w-md shadow-2xl border border-slate-100 space-y-4 animate-view">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="message-circle" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-black text-slate-900 uppercase">Kirim Laporan via WhatsApp</h3>
+            <p class="text-[10px] text-slate-500 font-semibold">Langsung melalui aplikasi WA di perangkat Anda</p>
+          </div>
+        </div>
+        <button onclick="closeDirectWaModal()" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div id="wa-direct-info" class="text-xs text-slate-600 bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3 font-medium"></div>
+
+      <div>
+        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1">Preview Pesan WhatsApp</label>
+        <textarea id="wa-direct-text" rows="5" readonly class="w-full p-3 bg-slate-50 border border-slate-200 rounded-2xl font-mono text-[11px] text-slate-700 outline-none"></textarea>
+      </div>
+
+      <div id="wa-direct-buttons" class="space-y-2"></div>
+
+      <button onclick="closeDirectWaModal()" class="w-full py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-black rounded-2xl text-xs uppercase tracking-wider transition-all">
+        Selesai / Tutup
+      </button>
+    </div>
+  </div>
+
   <!-- MODAL LOGIN AKSES (PREPARE • DRIVER • ADMIN) -->
   <div id="login-modal" class="fixed inset-0 z-[9980] bg-slate-950/80 backdrop-blur-sm hidden items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white rounded-[2rem] w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden animate-view my-auto">
@@ -113,7 +150,6 @@
         <p class="text-[11px] text-slate-500 font-medium mt-0.5">Pilih role untuk masuk ke ruang kerja</p>
       </div>
 
-      <!-- 3-Role Switcher Tabs -->
       <div class="p-1.5 bg-slate-100 mx-6 mt-4 rounded-2xl grid grid-cols-3 gap-1.5">
         <button onclick="switchLoginTab('prepare')" id="tab-login-prepare" class="py-2.5 px-2 rounded-xl text-xs font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all">
           <i data-lucide="scan-line" class="w-3.5 h-3.5"></i> Prepare
@@ -174,10 +210,7 @@
     </div>
   </div>
 
-  <!-- HIDDEN EXCEL FILE INPUT -->
   <input type="file" id="excel-file-input" class="hidden" accept=".xlsx, .xls" />
-
-  <!-- MAIN APPLICATION CONTAINER -->
   <div id="app-root" class="min-h-screen flex flex-col"></div>
 
   <script>
@@ -297,6 +330,14 @@
       return loadedScripts[src];
     }
 
+    function loadCSS(href) {
+      if (document.querySelector(`link[href="${href}"]`)) return;
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = href;
+      document.head.appendChild(l);
+    }
+
     const LazyLibs = {
       chart: () => loadScript('https://cdn.jsdelivr.net/npm/chart.js'),
       xlsx: () => loadScript('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'),
@@ -304,7 +345,11 @@
         await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
         await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js');
       },
-      html5QrCode: () => loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js')
+      html5QrCode: () => loadScript('https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'),
+      leaflet: async () => {
+        loadCSS('https://unpkg.com/leaflet@1.9.4/dist/leaflet.css');
+        await loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js');
+      }
     };
 
     const DELIVERY_MILESTONES = [
@@ -325,9 +370,6 @@
     }
 
     const todayStr = getLocalTodayStr();
-    const yesterdayDate = new Date();
-    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-    const yesterdayStr = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
 
     const MOCK_DB = {
       operators: {
@@ -343,7 +385,6 @@
       settings: {
         waTargets: "6281818649770",
         emailTargets: "delivery@kyoraku.co.id,ppic01@kyoraku.co.id,planning02@kyoraku.co.id",
-        waToken: "fYDcdZUHkQBwmm756vo7",
         enableNotif: true
       },
       masterMap: {
@@ -365,6 +406,14 @@
           driverName: "Slamet Riyadi",
           plat: "B 9124 KBI",
           revCount: 1,
+          lat: -6.3227,
+          lng: 107.3034,
+          lastGpsTime: "09:05",
+          route: [
+            [-6.3340, 107.3160],
+            [-6.3285, 107.3095],
+            [-6.3227, 107.3034]
+          ],
           items: [
             { barcode: "501261", partNo: "27838B080P", description: "DUCT AIR INTAKE FRONT", qtyBox: 10, boxes: 8, qty: 80 },
             { barcode: "501262", partNo: "7830A412XA", description: "COVER ENGINE UNDER RH", qtyBox: 5, boxes: 5, qty: 25 }
@@ -390,6 +439,10 @@
           driverName: "",
           plat: "",
           revCount: 0,
+          lat: 0,
+          lng: 0,
+          lastGpsTime: "",
+          route: [],
           items: [
             { barcode: "501262", partNo: "7830A412XA", description: "COVER ENGINE UNDER RH", qtyBox: 5, boxes: 6, qty: 30 }
           ],
@@ -480,33 +533,62 @@
                 MOCK_DB.deliveryJobs.unshift({
                   jobId, tanggal: todayStr, ritase: rit, totalPart: payload.items.length,
                   totalPcs: totPcs, totalBox: totBox, picPrepare: payload.pic, status: "Ready Pickup",
-                  driverName: "", plat: "", revCount: 0, items: JSON.parse(JSON.stringify(payload.items)),
+                  driverName: "", plat: "", revCount: 0, lat: 0, lng: 0, lastGpsTime: "", route: [],
+                  items: JSON.parse(JSON.stringify(payload.items)),
                   timestamps: { "Ready Pickup": nowTime, "Berangkat KBI": "", "IN di ITSP": "", "Proses di ITSP": "", "OUT di ITSP": "", "Tiba di KBI": "" }
                 });
               }
-              const labelStatus = isRevise ? `REVISE / UPDATE (Rev-${existingJob.revCount})` : 'BARU / READY PICKUP';
+
+              const revNum = isRevise ? existingJob.revCount : 0;
+              const statusTag = isRevise ? `REVISE / UPDATE (Rev-${revNum})` : 'BARU / READY PICKUP';
+              let waText = `*PT. KYORAKU - PREPARE DELIVERY ITSP*\\nSTATUS: *[${statusTag}]*\\nRITASE: *RIT ${rit}*\\nTanggal: ${todayStr} ${nowTime}\\nPIC: ${payload.pic}\\n\\n*Rincian Part:*\\n`;
+              payload.items.forEach((it, idx) => {
+                waText += `${idx + 1}. ${it.partNo} : *${it.qty} PCS* (${it.boxes} Box)\\n`;
+              });
+
               resolve({
                 status: 'success',
                 isRevise,
-                message: `Data RIT ${rit} berhasil disimpan (${labelStatus}) tanpa duplikasi baris!\nNotifikasi WA & Email terkirim ke penerima terdaftar.`
+                waMessage: waText,
+                waTargets: MOCK_DB.settings.waTargets,
+                enableNotif: MOCK_DB.settings.enableNotif,
+                message: `Data RIT ${rit} berhasil disimpan (${statusTag}) tanpa duplikasi baris!\\nNotifikasi Email terkirim & WhatsApp siap dikirim.`
               });
             } else if (action === 'getDeliveryJobs') {
               resolve(JSON.parse(JSON.stringify(MOCK_DB.deliveryJobs)));
             } else if (action === 'updateJobMilestone') {
-              const { jobId, nextStatus, driverName, plat } = payload;
+              const { jobId, nextStatus, driverName, plat, lat, lng } = payload;
               const job = MOCK_DB.deliveryJobs.find(j => j.jobId === jobId);
               if (!job) return resolve({ status: 'error', message: 'Job tidak ditemukan' });
               const nowTime = new Date().toTimeString().slice(0, 5);
               job.status = nextStatus;
               if (driverName) job.driverName = driverName;
               if (plat) job.plat = plat;
+              if (lat && lng) {
+                job.lat = lat;
+                job.lng = lng;
+                job.lastGpsTime = nowTime;
+                job.route = job.route || [];
+                job.route.push([lat, lng]);
+              }
               job.timestamps[nextStatus] = nowTime;
               resolve({ status: 'success', job: JSON.parse(JSON.stringify(job)) });
+            } else if (action === 'updateJobGpsCoords') {
+              const { jobId, lat, lng } = payload;
+              const job = MOCK_DB.deliveryJobs.find(j => j.jobId === jobId);
+              if (job && lat && lng) {
+                job.lat = lat;
+                job.lng = lng;
+                job.lastGpsTime = new Date().toTimeString().slice(0, 5);
+                job.route = job.route || [];
+                job.route.push([lat, lng]);
+              }
+              resolve({ status: 'success' });
             } else if (action === 'getNotifSettings') {
               resolve(JSON.parse(JSON.stringify(MOCK_DB.settings)));
             } else if (action === 'saveNotifSettings') {
               MOCK_DB.settings = { ...MOCK_DB.settings, ...payload };
-              resolve({ status: 'success', message: 'Pengaturan notifikasi WA & Email berhasil disimpan!' });
+              resolve({ status: 'success', message: 'Pengaturan penerima WA & Email berhasil disimpan!' });
             } else if (action === 'getAllData') {
               resolve({
                 ...JSON.parse(JSON.stringify(MOCK_DB.allData)),
@@ -529,16 +611,32 @@
       publicFilterMode: 'today',
       publicSelectedDate: todayStr,
       publicRefreshTimer: null,
+
+      // Map Instances (Public & Admin)
+      publicMap: null,
+      publicMapLayers: [],
+      adminMap: null,
+      adminMapLayers: [],
+
+      // Prepare State
       masterMap: {},
       currentQtyBox: 0,
       cart: [],
       isEditingExistingRit: false,
       editingRevCount: 0,
+
+      // Camera Scanner State
       html5QrScanner: null,
       isCameraRunning: false,
       torchOn: false,
       audioCtx: null,
+
+      // Driver State & Auto-GPS Watcher
       deliveryJobs: [],
+      driverGpsWatchId: null,
+      activeTrackingJobId: null,
+
+      // Admin State
       adminTab: 'live-tracker',
       sidebarOpen: localStorage.getItem('itsp_kbi_sidebar') !== null
         ? localStorage.getItem('itsp_kbi_sidebar') === 'true'
@@ -551,7 +649,7 @@
       poData: [],
       prepareData: [],
       historyScan: [],
-      notifSettings: { waTargets: '', emailTargets: '', waToken: '', enableNotif: true },
+      notifSettings: { waTargets: '', emailTargets: '', enableNotif: true },
       chartInstance: null
     };
 
@@ -683,6 +781,178 @@
       `;
     }
 
+    /**
+     * ============================================================================
+     * DIRECT WHATSAPP SENDER HELPER (PAKAI AKUN WA MASING-MASING USER)
+     * ============================================================================
+     */
+    function normalizePhoneToWa(rawNum) {
+      let digits = String(rawNum || '').replace(/[^0-9]/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+      return digits;
+    }
+
+    function openDirectWhatsAppModal(waTargetsStr, rawMessage, infoHtml) {
+      const modal = document.getElementById('wa-direct-modal');
+      const infoEl = document.getElementById('wa-direct-info');
+      const textEl = document.getElementById('wa-direct-text');
+      const btnsEl = document.getElementById('wa-direct-buttons');
+
+      const cleanText = String(rawMessage || '').split('\\n').join('\n');
+      infoEl.innerHTML = infoHtml;
+      textEl.value = cleanText;
+
+      const numbers = String(waTargetsStr || '')
+        .split(',')
+        .map(n => normalizePhoneToWa(n.trim()))
+        .filter(Boolean);
+
+      if (numbers.length === 0) {
+        btnsEl.innerHTML = `
+          <a href="https://wa.me/?text=${encodeURIComponent(cleanText)}" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all">
+            <i data-lucide="send" class="w-4 h-4"></i> Pilih Kontak di WhatsApp
+          </a>
+        `;
+      } else {
+        btnsEl.innerHTML = numbers.map((num, idx) => `
+          <a href="https://wa.me/${num}?text=${encodeURIComponent(cleanText)}" target="_blank" rel="noopener noreferrer" class="w-full py-3.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2 transition-all">
+            <i data-lucide="send" class="w-4 h-4"></i> Kirim ke WA Tujuan ${numbers.length > 1 ? `#${idx + 1} (+${num})` : `(+${num})`}
+          </a>
+        `).join('');
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+
+      // Jika hanya 1 nomor tujuan, otomatis buka WhatsApp di tab/aplikasi baru
+      if (numbers.length === 1) {
+        window.open(`https://wa.me/${numbers[0]}?text=${encodeURIComponent(cleanText)}`, '_blank');
+      }
+    }
+
+    function closeDirectWaModal() {
+      const modal = document.getElementById('wa-direct-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * ============================================================================
+     * LIVE MAP HELPER (LEAFLET OPENSTREETMAP ALA GRABFOOD)
+     * ============================================================================
+     */
+    function createTruckDivIcon(ritase, status) {
+      const isAtCustomer = ['IN di ITSP', 'Proses di ITSP'].includes(status);
+      const badgeColor = isAtCustomer ? '#7c3aed' : '#2563eb';
+      return L.divIcon({
+        className: 'truck-map-marker',
+        html: `
+          <div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-85%);">
+            <div style="background:${badgeColor};color:white;font-weight:900;font-size:10px;padding:2px 7px;border-radius:99px;border:2px solid white;box-shadow:0 4px 10px rgba(0,0,0,0.35);white-space:nowrap;margin-bottom:2px;">
+              RIT ${ritase}
+            </div>
+            <div style="width:36px;height:36px;border-radius:50%;background:#0f172a;border:3px solid #FF2A00;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 14px rgba(0,0,0,0.4);">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
+                <path d="M15 18H9"/>
+                <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
+                <circle cx="17" cy="18" r="2"/>
+                <circle cx="7" cy="18" r="2"/>
+              </svg>
+            </div>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+    }
+
+    async function renderFleetMapOnElement(mapDomId, mapStateKey, layersStateKey, jobsList, focusJobId = null) {
+      const container = document.getElementById(mapDomId);
+      if (!container) return;
+
+      await LazyLibs.leaflet();
+
+      if (!STATE[mapStateKey] || !document.getElementById(mapDomId)._leaflet_id) {
+        if (STATE[mapStateKey]) {
+          try { STATE[mapStateKey].remove(); } catch (e) {}
+        }
+        STATE[mapStateKey] = L.map(mapDomId).setView([-6.3227, 107.3034], 13);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(STATE[mapStateKey]);
+      }
+
+      const map = STATE[mapStateKey];
+      (STATE[layersStateKey] || []).forEach(layer => map.removeLayer(layer));
+      STATE[layersStateKey] = [];
+
+      const activeTransitJobs = (jobsList || []).filter(j =>
+        j.status !== 'Ready Pickup' && j.status !== 'Tiba di KBI' && (Number(j.lat) !== 0 || Number(j.lng) !== 0)
+      );
+
+      const bounds = [];
+      activeTransitJobs.forEach(j => {
+        const lat = Number(j.lat);
+        const lng = Number(j.lng);
+        if (isNaN(lat) || isNaN(lng) || (lat === 0 && lng === 0)) return;
+
+        bounds.push([lat, lng]);
+
+        if (Array.isArray(j.route) && j.route.length > 1) {
+          const poly = L.polyline(j.route, {
+            color: '#FF2A00',
+            weight: 4,
+            opacity: 0.85,
+            dashArray: '6, 6'
+          }).addTo(map);
+          STATE[layersStateKey].push(poly);
+        }
+
+        const marker = L.marker([lat, lng], {
+          icon: createTruckDivIcon(j.ritase, j.status)
+        }).addTo(map).bindPopup(`
+          <div style="font-family:Inter,sans-serif;min-width:170px;">
+            <div style="font-weight:900;font-size:13px;color:#0f172a;">RIT ${j.ritase} &bull; ${j.plat || '-'}</div>
+            <div style="font-size:11px;font-weight:700;color:#2563eb;margin-top:2px;">Driver: ${j.driverName || '-'}</div>
+            <div style="font-size:11px;font-weight:800;color:#059669;margin-top:4px;">Status: ${j.status}</div>
+            <div style="font-size:10px;color:#64748b;margin-top:2px;">Update GPS: ${j.lastGpsTime || '-'}</div>
+          </div>
+        `);
+
+        STATE[layersStateKey].push(marker);
+
+        if (focusJobId && j.jobId === focusJobId) {
+          map.setView([lat, lng], 15);
+          marker.openPopup();
+        }
+      });
+
+      if (!focusJobId && bounds.length > 0) {
+        if (bounds.length === 1) {
+          map.setView(bounds[0], 14);
+        } else {
+          map.fitBounds(bounds, { padding: [40, 40] });
+        }
+      }
+
+      setTimeout(() => map.invalidateSize(), 150);
+    }
+
+    function focusFleetOnPublicMap(jobId) {
+      const mapWrap = document.getElementById('public-live-map-card');
+      if (mapWrap) mapWrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      renderFleetMapOnElement('public-leaflet-map', 'publicMap', 'publicMapLayers', STATE.deliveryJobs, jobId);
+    }
+
+    /**
+     * ============================================================================
+     * 6. BOOTSTRAP & PUBLIC LIVE ORDER & DELIVERY DASHBOARD (DEFAULT TODAY)
+     * ============================================================================
+     */
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('login-modal-logo').innerHTML = APP_BADGE_SVG;
       const saved = localStorage.getItem('itsp_kbi_session');
@@ -702,9 +972,7 @@
         const res = await BackendAPI.call('getLoginInitData');
         STATE.driversList = res.drivers || [];
         populateLoginDropdowns();
-      } catch (err) {
-        console.warn("Gagal memuat daftar driver:", err);
-      }
+      } catch (err) {}
     }
 
     function populateLoginDropdowns() {
@@ -736,7 +1004,7 @@
                       <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span> Live Monitor
                     </span>
                   </div>
-                  <p class="text-[10px] font-bold text-slate-400 truncate">PT. Kyoraku Blowmolding Indonesia &bull; Status Order & Pengiriman</p>
+                  <p class="text-[10px] font-bold text-slate-400 truncate">PT. Kyoraku Blowmolding Indonesia &bull; Status Order & Peta Armada</p>
                 </div>
               </div>
 
@@ -768,6 +1036,7 @@
           </header>
 
           <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+            <!-- Filter Bar -->
             <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3 animate-view">
               <div>
                 <div class="flex items-center gap-2">
@@ -790,6 +1059,7 @@
               </div>
             </div>
 
+            <!-- 4 KPI Cards Harian -->
             <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-view">
               <div class="bg-white rounded-3xl border border-slate-200/90 p-4 shadow-sm flex items-center gap-3.5">
                 <div class="w-11 h-11 rounded-2xl bg-slate-900 text-white flex items-center justify-center shrink-0">
@@ -832,6 +1102,26 @@
               </div>
             </div>
 
+            <!-- LIVE FLEET MAP ALA GRABFOOD (MUNCUL OTOMATIS SAAT ADA ARMADA AKTIF) -->
+            <div id="public-live-map-card" class="bg-white rounded-3xl border border-slate-200/90 shadow-sm overflow-hidden animate-view">
+              <div class="px-5 py-3.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+                    <i data-lucide="navigation" class="w-4 h-4"></i>
+                  </div>
+                  <div>
+                    <h3 class="text-xs font-black text-slate-900 uppercase tracking-wider">Live Map Posisi Armada Delivery</h3>
+                    <p class="text-[10px] text-slate-500 font-semibold">Pelacakan rute & titik lokasi truk secara real-time</p>
+                  </div>
+                </div>
+                <span id="pub-active-fleet-badge" class="px-3 py-1 rounded-full bg-slate-200 text-slate-600 text-[10px] font-black uppercase">
+                  0 Armada Aktif
+                </span>
+              </div>
+              <div id="public-leaflet-map" class="w-full h-64 sm:h-80 z-10"></div>
+            </div>
+
+            <!-- Real-Time Milestone Cards Grid -->
             <div id="pub-jobs-container" class="space-y-4"></div>
           </main>
 
@@ -845,7 +1135,7 @@
 
       STATE.publicRefreshTimer = setInterval(() => {
         if (STATE.activeView === 'public') refreshPublicDashboardData(false);
-      }, 15000);
+      }, 12000);
     }
 
     function setPublicFilter(mode, customDate = null) {
@@ -902,7 +1192,8 @@
           syncEl.innerText = `Update: ${new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
         }
         renderPublicJobsCards();
-        if (showFeedback) showToast("Dashboard diperbarui", "success");
+        await renderFleetMapOnElement('public-leaflet-map', 'publicMap', 'publicMapLayers', STATE.deliveryJobs);
+        if (showFeedback) showToast("Dashboard & Peta diperbarui", "success");
       } catch (err) {
         if (showFeedback) showToast("Gagal memuat data terbaru", "error");
         renderPublicJobsCards();
@@ -932,6 +1223,20 @@
       document.getElementById('pub-kpi-transit').innerText = totTransit;
       document.getElementById('pub-kpi-done').innerText = totDone;
 
+      const activeFleetBadge = document.getElementById('pub-active-fleet-badge');
+      const transitWithGps = (STATE.deliveryJobs || []).filter(j =>
+        j.status !== 'Ready Pickup' && j.status !== 'Tiba di KBI' && (Number(j.lat) !== 0 || Number(j.lng) !== 0)
+      );
+      if (activeFleetBadge) {
+        if (transitWithGps.length > 0) {
+          activeFleetBadge.innerText = `${transitWithGps.length} Armada Terpantau Live`;
+          activeFleetBadge.className = "px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200 text-[10px] font-black uppercase animate-pulse";
+        } else {
+          activeFleetBadge.innerText = "Menunggu Armada Berangkat";
+          activeFleetBadge.className = "px-3 py-1 rounded-full bg-slate-200 text-slate-600 text-[10px] font-black uppercase";
+        }
+      }
+
       if (filtered.length === 0) {
         container.innerHTML = `
           <div class="bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-sm animate-view">
@@ -960,6 +1265,7 @@
         const curIdx = DELIVERY_MILESTONES.findIndex(m => m.key === job.status);
         const isClosed = job.status === 'Tiba di KBI';
         const isReady = job.status === 'Ready Pickup';
+        const hasGps = !isReady && !isClosed && (Number(job.lat) !== 0 || Number(job.lng) !== 0);
 
         const badgeCls = isClosed
           ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
@@ -992,6 +1298,11 @@
                     <h3 class="font-black text-base text-slate-900">Pengiriman RIT ${job.ritase}</h3>
                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase border ${badgeCls}">${job.status}</span>
                     ${job.revCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 text-[9px] font-black uppercase">Rev-${job.revCount}</span>` : ''}
+                    ${hasGps ? `
+                      <button onclick="focusFleetOnPublicMap('${job.jobId}')" class="px-2.5 py-0.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[9px] font-black uppercase flex items-center gap-1 shadow-sm transition-all">
+                        <i data-lucide="map-pin" class="w-3 h-3"></i> Lacak di Peta
+                      </button>
+                    ` : ''}
                   </div>
                   <p class="text-[11px] font-semibold text-slate-500 mt-0.5">
                     Tgl: <b class="text-slate-700">${job.tanggal}</b> &bull; PIC Prepare: <b class="text-slate-700">${job.picPrepare || '-'}</b>
@@ -1051,6 +1362,11 @@
       lucide.createIcons();
     }
 
+    /**
+     * ============================================================================
+     * 7. MODAL LOGIN AKSES & NAVIGASI KE WORKSPACE
+     * ============================================================================
+     */
     function openLoginModal(defaultTab = null) {
       if (defaultTab) STATE.loginTab = defaultTab;
       const modal = document.getElementById('login-modal');
@@ -1233,6 +1549,7 @@
       const ok = await Dialog.confirm("Keluar Sesi", `Akhiri sesi aktif untuk <b>${STATE.session?.name || 'Pengguna'}</b> dan kembali ke Public Dashboard?`);
       if (!ok) return;
       if (STATE.isCameraRunning) await closeMobileCameraScanner();
+      stopDriverBackgroundGps();
       localStorage.removeItem('itsp_kbi_session');
       STATE.session = null;
       STATE.cart = [];
@@ -1248,6 +1565,11 @@
       if (STATE.session.role === 'admin') return renderAdminWorkspace();
     }
 
+    /**
+     * ============================================================================
+     * 8. WORKSPACE A: PREPARE (PDA + KAMERA HP + REVISE + DIRECT WA USER)
+     * ============================================================================
+     */
     async function renderPrepareWorkspace() {
       const root = document.getElementById('app-root');
       root.innerHTML = `
@@ -1639,11 +1961,11 @@
 
       const ok = await Dialog.confirm(
         `Simpan Prepare (${modeText})`,
-        `Simpan <b>${STATE.cart.length} Part</b> (${totalPcs} PCS) untuk <b>RIT ${ritase}</b>?<br><span class="text-xs text-slate-500">Data spreadsheet akan diperbarui tanpa duplikasi & notifikasi WA/Email otomatis terkirim.</span>`
+        `Simpan <b>${STATE.cart.length} Part</b> (${totalPcs} PCS) untuk <b>RIT ${ritase}</b>?<br><span class="text-xs text-slate-500">Data spreadsheet diperbarui tanpa duplikasi, Email terkirim otomatis, dan WhatsApp di perangkat Anda akan terbuka untuk mengirim pesan.</span>`
       );
       if (!ok) return;
 
-      setLoader(true, "Menyimpan & Mengirim Notifikasi...");
+      setLoader(true, "Menyimpan & Mengirim Email...");
       try {
         const res = await BackendAPI.call('submitBatchScanData', {
           ritase: ritase,
@@ -1651,11 +1973,17 @@
           items: STATE.cart
         });
         setLoader(false);
-        const formattedMsg = String(res.message || '').split('\n').join('<br>');
+        const formattedMsg = String(res.message || '').split('\\n').join('<br>');
+
         if (res.status === 'success') {
-          await Dialog.alert("Prepare Tersimpan", formattedMsg, 'success');
           await reloadScannerMaster();
           await loadExistingRitData(false);
+
+          if (res.enableNotif !== false && res.waMessage) {
+            openDirectWhatsAppModal(res.waTargets || "", res.waMessage, formattedMsg);
+          } else {
+            await Dialog.alert("Prepare Tersimpan", formattedMsg, 'success');
+          }
         } else {
           await Dialog.alert("Gagal Diproses", formattedMsg);
         }
@@ -1665,6 +1993,7 @@
       }
     }
 
+    /* --- MOBILE CAMERA BARCODE SCANNER --- */
     async function openMobileCameraScanner() {
       const modal = document.getElementById('camera-scanner-modal');
       const overlay = document.getElementById('camera-status-overlay');
@@ -1787,6 +2116,56 @@
       STATE.torchOn = false;
     }
 
+    /**
+     * ============================================================================
+     * 9. WORKSPACE B: DRIVER (GRABFOOD MILESTONE + AUTO BACKGROUND GPS)
+     * ============================================================================
+     */
+    function getSingleCurrentPosition() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve({ lat: 0, lng: 0 });
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve({ lat: IS_PREVIEW ? -6.3227 : 0, lng: IS_PREVIEW ? 107.3034 : 0 }),
+          { enableHighAccuracy: true, timeout: 6000, maximumAge: 5000 }
+        );
+      });
+    }
+
+    function ensureDriverBackgroundGps(jobId) {
+      if (!jobId) return;
+      if (STATE.activeTrackingJobId === jobId && STATE.driverGpsWatchId !== null) return;
+
+      stopDriverBackgroundGps();
+      STATE.activeTrackingJobId = jobId;
+
+      if (!navigator.geolocation) return;
+
+      let lastSentMs = 0;
+      STATE.driverGpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          const now = Date.now();
+          if (now - lastSentMs < 10000) return; // Kirim tiap 10 detik agar hemat baterai & kuota
+          lastSentMs = now;
+          BackendAPI.call('updateJobGpsCoords', {
+            jobId,
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude
+          }).catch(() => {});
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+      );
+    }
+
+    function stopDriverBackgroundGps() {
+      if (STATE.driverGpsWatchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(STATE.driverGpsWatchId);
+      }
+      STATE.driverGpsWatchId = null;
+      STATE.activeTrackingJobId = null;
+    }
+
     async function renderDriverWorkspace() {
       const root = document.getElementById('app-root');
       root.innerHTML = `
@@ -1837,6 +2216,20 @@
       try {
         const res = await BackendAPI.call('getDeliveryJobs');
         STATE.deliveryJobs = Array.isArray(res) ? res : [];
+
+        // Cek apakah driver ini sedang memiliki job aktif dalam perjalanan -> lanjutkan GPS otomatis
+        const myActiveJob = STATE.deliveryJobs.find(j =>
+          String(j.tanggal) === todayStr &&
+          j.driverName === STATE.session.name &&
+          j.status !== 'Ready Pickup' &&
+          j.status !== 'Tiba di KBI'
+        );
+        if (myActiveJob) {
+          ensureDriverBackgroundGps(myActiveJob.jobId);
+        } else {
+          stopDriverBackgroundGps();
+        }
+
         renderDriverJobCards();
       } catch (err) {
         showToast("Gagal memuat daftar job", "error");
@@ -1871,7 +2264,9 @@
           ? DELIVERY_MILESTONES[curIdx + 1]
           : null;
 
-        const isTakenByOther = !isReady && job.driverName && job.driverName !== STATE.session.name;
+        const isMine = job.driverName === STATE.session.name;
+        const isTakenByOther = !isReady && job.driverName && !isMine;
+        const isInTransitMine = !isReady && !isClosed && isMine;
 
         return `
           <div class="bg-slate-900 border ${isClosed ? 'border-emerald-500/30' : isReady ? 'border-amber-500/40' : 'border-blue-500/40'} rounded-[2rem] p-5 shadow-xl space-y-4 animate-view">
@@ -1890,6 +2285,16 @@
                 isClosed ? 'bg-emerald-500/20 text-emerald-400' : isReady ? 'bg-amber-500/20 text-amber-400' : 'bg-blue-500/20 text-blue-400'
               }">${job.status}</span>
             </div>
+
+            ${isInTransitMine ? `
+              <div class="px-3.5 py-2.5 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 flex items-center gap-2.5 text-emerald-300 text-[11px] font-bold">
+                <span class="relative flex h-2.5 w-2.5 shrink-0">
+                  <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                  <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                </span>
+                <span>Posisi armada otomatis terpantau di Peta Live Pusat</span>
+              </div>
+            ` : ''}
 
             <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
               ${DELIVERY_MILESTONES.map((m, idx) => {
@@ -1938,16 +2343,24 @@
       );
       if (!ok) return;
 
-      setLoader(true, "Memperbarui Status Pengiriman...");
+      setLoader(true, "Memperbarui Status & Lokasi...");
       try {
+        const coords = await getSingleCurrentPosition();
         const res = await BackendAPI.call('updateJobMilestone', {
           jobId,
           nextStatus,
           driverName: STATE.session.name,
-          plat: STATE.session.plat
+          plat: STATE.session.plat,
+          lat: coords.lat,
+          lng: coords.lng
         });
         setLoader(false);
         if (res.status === 'success') {
+          if (nextStatus === 'Tiba di KBI') {
+            stopDriverBackgroundGps();
+          } else {
+            ensureDriverBackgroundGps(jobId);
+          }
           showToast(`Status: ${nextStatus}`, "success");
           await refreshDriverJobs();
         } else {
@@ -1959,6 +2372,11 @@
       }
     }
 
+    /**
+     * ============================================================================
+     * 10. WORKSPACE C: ADMIN (LIVE TRACKER + PETA ARMADA, SETTINGS WA/EMAIL, DLL)
+     * ============================================================================
+     */
     async function renderAdminWorkspace() {
       const root = document.getElementById('app-root');
       const isDesktop = window.innerWidth >= 1024;
@@ -1990,7 +2408,7 @@
               <nav class="flex-1 px-3 py-4 space-y-1 overflow-y-auto no-scrollbar">
                 <p class="px-3 text-[9px] font-black uppercase tracking-widest text-slate-500 mb-2">Live & Monitoring</p>
                 <button onclick="switchAdminTab('live-tracker')" id="nav-live-tracker" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
-                  <i data-lucide="activity" class="w-4 h-4 shrink-0"></i> Live Delivery Tracker
+                  <i data-lucide="activity" class="w-4 h-4 shrink-0"></i> Live Delivery & Map
                 </button>
                 <button onclick="switchAdminTab('monitoring')" id="nav-monitoring" class="admin-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-400 hover:bg-slate-800 hover:text-white transition-all">
                   <i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i> Monitoring Ritase
@@ -2049,7 +2467,7 @@
                   <i data-lucide="${isOpen ? 'panel-left-close' : 'panel-left-open'}" class="w-5 h-5"></i>
                 </button>
                 <div class="truncate">
-                  <h2 id="admin-page-title" class="text-sm sm:text-lg font-black text-slate-900 uppercase tracking-tight truncate">Live Delivery Tracker</h2>
+                  <h2 id="admin-page-title" class="text-sm sm:text-lg font-black text-slate-900 uppercase tracking-tight truncate">Live Delivery & Map Tracker</h2>
                   <p class="text-[10px] font-bold text-slate-400 hidden sm:block">Internal System Administrasi Logistic KBI</p>
                 </div>
               </div>
@@ -2106,6 +2524,7 @@
 
       setTimeout(() => {
         if (STATE.chartInstance) STATE.chartInstance.resize();
+        if (STATE.adminMap) STATE.adminMap.invalidateSize();
       }, 320);
     }
 
@@ -2155,8 +2574,8 @@
       const contentEl = document.getElementById('admin-tab-content');
 
       if (tabId === 'live-tracker') {
-        titleEl.innerText = "Live Delivery & Milestone Tracker";
-        renderAdminLiveTracker(contentEl);
+        titleEl.innerText = "Live Delivery & Map Tracker";
+        await renderAdminLiveTracker(contentEl);
       } else if (tabId === 'monitoring') {
         titleEl.innerText = "Monitoring Delivery Ritase";
         await renderAdminMonitoring(contentEl);
@@ -2179,18 +2598,29 @@
       lucide.createIcons();
     }
 
-    function renderAdminLiveTracker(container) {
+    /* --- 10.1 ADMIN TAB: LIVE DELIVERY TRACKER + PETA ARMADA --- */
+    async function renderAdminLiveTracker(container) {
       const jobs = STATE.deliveryJobs || [];
       container.innerHTML = `
         <div class="space-y-4 animate-view">
-          <div class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h3 class="font-black text-sm text-slate-900 uppercase">Papan Pelacakan Perjalanan Armada (GrabFood Style)</h3>
-              <p class="text-xs text-slate-500 mt-0.5">Pantau waktu persiapan gudang hingga kepulangan armada dari ITSP ke KBI.</p>
+          <!-- Live Map Panel -->
+          <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
+                  <i data-lucide="navigation" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h3 class="text-xs font-black text-slate-900 uppercase tracking-wider">Peta Live Posisi Armada Delivery</h3>
+                  <p class="text-[10px] text-slate-500 font-semibold">Klik ikon truk di peta untuk melihat driver, plat & status perjalanan</p>
+                </div>
+              </div>
+              <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 font-black text-[10px] uppercase">${jobs.length} Total Job</span>
             </div>
-            <span class="px-3 py-1.5 rounded-xl bg-blue-50 text-blue-700 font-black text-xs uppercase">${jobs.length} Total Job</span>
+            <div id="admin-leaflet-map" class="w-full h-72 z-10"></div>
           </div>
 
+          <!-- Tabel Detail Milestone -->
           <div class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="overflow-x-auto custom-scroll">
               <table class="w-full text-center text-[11px] clear-table border-collapse">
@@ -2213,7 +2643,7 @@
                   ${jobs.length === 0 ? `<tr><td colspan="11" class="py-10 text-slate-400 italic">Belum ada data pengiriman tercatat.</td></tr>` : jobs.map(j => {
                     const ts = j.timestamps || {};
                     return `
-                      <tr class="hover:bg-slate-50 whitespace-nowrap">
+                      <tr onclick="renderFleetMapOnElement('admin-leaflet-map', 'adminMap', 'adminMapLayers', STATE.deliveryJobs, '${j.jobId}')" class="hover:bg-blue-50/40 cursor-pointer whitespace-nowrap">
                         <td class="px-3 py-2.5 font-bold">${j.tanggal}</td>
                         <td class="px-3 py-2.5 font-black text-slate-900">RIT ${j.ritase}</td>
                         <td class="px-3 py-2.5 font-bold text-blue-600">${j.totalPart} Part (${j.totalPcs} PCS)</td>
@@ -2234,10 +2664,12 @@
           </div>
         </div>
       `;
+      await renderFleetMapOnElement('admin-leaflet-map', 'adminMap', 'adminMapLayers', jobs);
     }
 
+    /* --- 10.2 ADMIN TAB: PENGATURAN WA & EMAIL (TANPA TOKEN PIHAK KETIGA) --- */
     function renderAdminNotifSettings(container) {
-      const s = STATE.notifSettings || { waTargets: '', emailTargets: '', waToken: '', enableNotif: true };
+      const s = STATE.notifSettings || { waTargets: '', emailTargets: '', enableNotif: true };
       container.innerHTML = `
         <div class="max-w-2xl bg-white rounded-3xl border border-slate-200 p-6 shadow-sm space-y-5 animate-view">
           <div class="flex items-center gap-3 pb-4 border-b border-slate-100">
@@ -2245,16 +2677,16 @@
               <i data-lucide="bell-ring" class="w-6 h-6"></i>
             </div>
             <div>
-              <h3 class="font-black text-base text-slate-900 uppercase">Konfigurasi Penerima Notifikasi Otomatis</h3>
-              <p class="text-xs text-slate-500">Notifikasi terkirim otomatis setiap selesai Prepare Baru maupun Revise/Update Order.</p>
+              <h3 class="font-black text-base text-slate-900 uppercase">Konfigurasi Penerima Notifikasi WA & Email</h3>
+              <p class="text-xs text-slate-500">Email terkirim otomatis dari sistem, sementara WhatsApp terbuka langsung melalui akun WA di HP masing-masing user.</p>
             </div>
           </div>
 
           <form onsubmit="saveNotifSettingsForm(event)" class="space-y-4">
             <div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200">
               <div>
-                <p class="text-xs font-black text-slate-900 uppercase">Aktifkan Notifikasi Otomatis</p>
-                <p class="text-[11px] text-slate-500">Kirim pesan WA & Email saat operator menekan Simpan Prepare</p>
+                <p class="text-xs font-black text-slate-900 uppercase">Aktifkan Notifikasi Prepare</p>
+                <p class="text-[11px] text-slate-500">Kirim Email otomatis & buka WhatsApp pengirim saat Simpan Prepare</p>
               </div>
               <input type="checkbox" id="set-enable-notif" ${s.enableNotif !== false ? 'checked' : ''} class="w-5 h-5 accent-emerald-600 cursor-pointer">
             </div>
@@ -2262,16 +2694,12 @@
             <div>
               <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Nomor WhatsApp Tujuan (Pisahkan dengan koma)</label>
               <input type="text" id="set-wa-targets" value="${s.waTargets || ''}" placeholder="Contoh: 6281818649770,6281234567890" class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl font-mono font-bold text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white">
+              <p class="text-[10px] text-slate-400 mt-1">Gunakan kode negara (62...) atau 08... Aplikasi akan otomatis memformat dan membuka WA di perangkat user.</p>
             </div>
 
             <div>
               <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">Alamat Email Tujuan (Pisahkan dengan koma)</label>
               <textarea id="set-email-targets" rows="2" placeholder="delivery@kyoraku.co.id,ppic01@kyoraku.co.id" class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl font-bold text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white">${s.emailTargets || ''}</textarea>
-            </div>
-
-            <div>
-              <label class="block text-[10px] font-black text-slate-400 uppercase tracking-wider mb-1.5">API Token WhatsApp Gateway (Fonnte)</label>
-              <input type="text" id="set-wa-token" value="${s.waToken || ''}" placeholder="Masukkan Token Fonnte..." class="w-full px-4 py-3 bg-slate-50 border-2 border-slate-200 rounded-2xl font-mono font-bold text-sm text-slate-800 outline-none focus:border-blue-600 focus:bg-white">
             </div>
 
             <button type="submit" class="w-full py-4 bg-slate-900 hover:bg-emerald-600 text-white font-black text-xs uppercase tracking-widest rounded-2xl shadow-lg flex items-center justify-center gap-2 transition-all active:scale-95">
@@ -2287,8 +2715,7 @@
       const payload = {
         enableNotif: document.getElementById('set-enable-notif').checked,
         waTargets: document.getElementById('set-wa-targets').value.trim(),
-        emailTargets: document.getElementById('set-email-targets').value.trim(),
-        waToken: document.getElementById('set-wa-token').value.trim()
+        emailTargets: document.getElementById('set-email-targets').value.trim()
       };
       setLoader(true, "Menyimpan Pengaturan...");
       try {
@@ -2302,6 +2729,7 @@
       }
     }
 
+    /* --- 10.3 ADMIN TAB: MONITORING RITASE --- */
     async function renderAdminMonitoring(container) {
       const monthOpts = MONTHS.map((m, i) => `<option value="${i}" ${STATE.selectedMonth === i ? 'selected' : ''}>${m}</option>`).join('');
       container.innerHTML = `
@@ -2473,6 +2901,7 @@
       setLoader(false);
     }
 
+    /* --- 10.4 ADMIN TAB: PREPARE PART --- */
     function renderAdminPreparePart(container) {
       const rows = (STATE.prepareData || []).map(item => {
         if (Array.isArray(item)) {
@@ -2612,6 +3041,7 @@
       }
     }
 
+    /* --- 10.5 ADMIN TAB: UPLOAD DATA INTAC & DATA PO --- */
     function renderAdminUpload(container, tabId) {
       const isIntac = tabId === 'data-intac';
       const headers = isIntac ? INTAC_HEADERS : PO_HEADERS;
